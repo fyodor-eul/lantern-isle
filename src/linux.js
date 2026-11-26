@@ -7,7 +7,8 @@ import "@xterm/xterm/css/xterm.css";
 export function startLinux() {
   const BUILD = new URLSearchParams(location.search).has("build");
 
-  const term = new Terminal({ convertEol: true, cursorBlink: true, rows: 20, cols: 90 });
+  const term = new Terminal({ convertEol: true, cursorBlink: true, rows: 20, cols: 90,
+    theme: { background: "#000000", foreground: "#e6e6e6", cursor: "#e6e6e6" } });
   term.open(document.getElementById("terminal"));
   term.write(BUILD ? "BUILD MODE: booting fresh...\r\n" : "Loading Mabel...\r\n");
 
@@ -28,7 +29,9 @@ export function startLinux() {
   });
 
   term.onData((data) => emulator.serial0_send(data));
-  emulator.add_listener("serial0-output-byte", (byte) => term.write(Uint8Array.of(byte)));
+  const activity = { last: 0 };   // when Mabel last sent anything (for the disk LED)
+  emulator.add_listener("serial0-output-byte", (byte) => { term.write(Uint8Array.of(byte)); activity.last = performance.now(); });
+  emulator.add_listener("serial1-output-byte", () => { activity.last = performance.now(); });
 
   if (!BUILD) {
     emulator.add_listener("emulator-ready", () => {
@@ -47,5 +50,5 @@ export function startLinux() {
   }
 
   window.emulator = emulator;
-  return { emulator, term, BUILD };
+  return { emulator, term, BUILD, activity };
 }

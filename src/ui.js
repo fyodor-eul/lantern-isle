@@ -20,7 +20,7 @@ export function createUI(term) {
   term.attachCustomKeyEventHandler((e) => e.key !== "Escape");
 
   // --- dialogue box ---
-  function openDialog({ name, message, needsInput = false, onSubmit = null, onHint = null }) {
+  function openDialog({ name, message, needsInput = false, onSubmit = null, onHint = null, submitLabel = null }) {
     mode = "dialog";
     current = { onSubmit, onHint };
     who.textContent = name;
@@ -31,7 +31,7 @@ export function createUI(term) {
     input.value = "";
     input.style.display = needsInput ? "block" : "none";
     btnSubmit.style.display = onSubmit ? "" : "none";
-    btnSubmit.textContent = needsInput ? "Answer [Enter]" : "Check [Enter]";
+    btnSubmit.textContent = submitLabel || (needsInput ? "Answer [Enter]" : "Check [Enter]");
     btnHint.style.display = onHint ? "" : "none";
     dialog.classList.remove("hidden");
     (needsInput ? input : onSubmit ? btnSubmit : btnClose).focus();
@@ -56,17 +56,105 @@ export function createUI(term) {
     if (e.key === "Enter") { e.preventDefault(); submit(); }
   });
 
+  // A few pages of story text, one after another, then done()
+  function story(name, pages, done = null) {
+    let i = 0;
+    const show = () => openDialog({
+      name,
+      message: pages[i],
+      submitLabel: i < pages.length - 1 ? "Next [Enter]" : "OK [Enter]",
+      onSubmit: async () => {
+        i++;
+        if (i < pages.length) show();
+        else { close(); if (done) done(); }
+      },
+    });
+    show();
+  }
+
+  // --- Ines's paper note ---
+  const note = $("note"), sheet = note.querySelector(".sheet");
+  const nPage = note.querySelector(".page"), nStory = note.querySelector(".story");
+  const nTask = note.querySelector(".task"), nLine = note.querySelector(".line");
+  const nInput = $("note-input"), nFeedback = note.querySelector(".feedback");
+  const nMargin = note.querySelector(".margin"), nStamp = note.querySelector(".stamp");
+  const nKeys = note.querySelector(".keys");
+  let noteCtl = {};     // { needsInput, onSubmit, onHint, onContinue }
+
+  // A puzzle note: story text, typed task, answer line, hints in the margin
+  function openNote({ page = "", story = "", task = "", needsInput = false, onSubmit, onHint }) {
+    mode = "note";
+    noteCtl = { needsInput, onSubmit, onHint };
+    nPage.textContent = page;
+    nStory.textContent = story;
+    nTask.textContent = task;
+    nLine.style.display = needsInput ? "" : "none";
+    nInput.value = "";
+    nFeedback.textContent = "";
+    nMargin.innerHTML = "";
+    nStamp.classList.remove("show");
+    nKeys.textContent = (needsInput ? "[Enter] answer" : "[Enter] check") + "  ·  [Tab] hint  ·  [Esc] put down";
+    note.classList.remove("note-hidden");
+    (needsInput ? nInput : sheet).focus?.();
+    if (!needsInput) document.activeElement?.blur();
+  }
+
+  // Just Ines's handwriting, e.g. her reaction after a solve, then continue
+  function noteText(story, onContinue, { stamp = false, page = "" } = {}) {
+    mode = "note";
+    noteCtl = { onContinue };
+    nPage.textContent = page;
+    nStory.textContent = story;
+    nTask.textContent = "";
+    nLine.style.display = "none";
+    nFeedback.textContent = "";
+    nMargin.innerHTML = "";
+    nStamp.classList.toggle("show", stamp);
+    nKeys.textContent = "[Enter] continue  ·  [Esc] put down";
+    note.classList.remove("note-hidden");
+    document.activeElement?.blur();
+  }
+
+  // After an answer: red tick, or a pencilled "not quite" and a shake
+  function noteResult(ok) {
+    if (ok) { nStamp.classList.remove("show"); void nStamp.offsetWidth; nStamp.classList.add("show"); nFeedback.textContent = ""; }
+    else {
+      nFeedback.textContent = "not quite...";
+      nLine.classList.remove("shake"); void nLine.offsetWidth; nLine.classList.add("shake");
+    }
+  }
+
+  async function noteSubmit() {
+    if (noteCtl.onContinue) { const fn = noteCtl.onContinue; noteCtl = {}; close(); fn(); return; }
+    if (noteCtl.onSubmit) { nFeedback.textContent = "checking..."; await noteCtl.onSubmit(nInput.value); }
+  }
+
+  function noteHint() {
+    if (!noteCtl.onHint) return;
+    const d = document.createElement("div");
+    d.textContent = noteCtl.onHint();
+    nMargin.appendChild(d);
+  }
+
+  nInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); noteSubmit(); }
+  });
+
   // --- shared ---
   function close() {
     panel.classList.add("hidden");
     dialog.classList.add("hidden");
+    note.classList.add("note-hidden");
     document.activeElement?.blur();
     mode = null;
   }
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && mode) { e.preventDefault(); close(); }
+    if (e.key === "Escape" && mode) { e.preventDefault(); close(); return; }
+    if (mode !== "note") return;
+    if (e.key === "Tab") { e.preventDefault(); noteHint(); }
+    else if (e.key === "Enter" && document.activeElement !== nInput) { e.preventDefault(); noteSubmit(); }
   });
 
-  return { openTerminal, openDialog, setStatus, close, isOpen: () => mode !== null };
+  return { openTerminal, openDialog, story, setStatus, openNote, noteText, noteResult, close, isOpen: () => mode !== null };
 }

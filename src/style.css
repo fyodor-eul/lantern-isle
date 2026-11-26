@@ -4,9 +4,31 @@ html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden;
 #help { position: fixed; left: 12px; bottom: 8px; color: #5a6b60; font-size: 12px; }
 .hidden { visibility: hidden; pointer-events: none; }
 
-#terminal-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  background: #000; border: 2px solid #3fbf7f; padding: 8px; }
-.panel-title { display: flex; justify-content: space-between; color: #3fbf7f; margin-bottom: 6px; }
+/* ---- the terminal, shown as an old CRT monitor ---- */
+#terminal-panel { position: fixed; left: 50%; top: 48%; transform: translate(-50%, -50%);
+  padding: 26px 30px 0; border-radius: 22px 22px 16px 16px;
+  background: linear-gradient(180deg, #34363b 0%, #26282c 55%, #1d1e21 100%);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.7), inset 0 2px 0 rgba(255,255,255,0.08),
+              inset 0 -3px 0 rgba(0,0,0,0.4); }
+.crt-screen { position: relative; background: #000; padding: 14px 16px; border-radius: 14px;
+  box-shadow: inset 0 0 0 3px #0c0d0f, inset 0 0 26px rgba(0,0,0,0.9), 0 0 0 2px #1a1b1e; overflow: hidden; }
+/* scanlines + curved-glass vignette, drawn over the text */
+.crt-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 14px;
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,0.45) 100%),
+    repeating-linear-gradient(180deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px); }
+.crt-bottom { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 6px; }
+.crt-brand { font: bold 13px monospace; letter-spacing: 4px; color: #44474d;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.08), 0 -1px 0 rgba(0,0,0,0.5); }
+.crt-hint { font: 12px monospace; color: #6b6f76; }
+.crt-controls { display: flex; align-items: center; gap: 10px; }
+.crt-controls i { display: block; }
+.crt-controls .knob { width: 10px; height: 10px; border-radius: 50%; background: #1b1c1f;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.12); }
+.crt-controls .power { width: 18px; height: 10px; border-radius: 3px; background: #1b1c1f;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.12); }
+.crt-controls .led { width: 6px; height: 6px; border-radius: 50%; background: #4fdc7c;
+  box-shadow: 0 0 6px #4fdc7c; }
 
 #dialog { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
   width: min(720px, 92vw); box-sizing: border-box; background: #000;
@@ -23,3 +45,86 @@ html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden;
 button { background: #000; color: #3fbf7f; border: 1px solid #3fbf7f; font: inherit;
   padding: 4px 10px; margin-right: 8px; cursor: pointer; }
 button:focus { outline: 1px dashed #cfe8d5; }
+
+
+/* ================= Ines's paper note ================= */
+#note { position: fixed; left: 50%; bottom: 3vh; width: min(560px, 90vw);
+  transform: translateX(-50%) translateY(0) rotate(-1.2deg);
+  transition: transform 0.35s cubic-bezier(.2,.8,.3,1), opacity 0.25s;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65)); z-index: 20; }
+#note.note-hidden { transform: translateX(-50%) translateY(120%) rotate(-5deg); opacity: 0; pointer-events: none; }
+
+.sheet { position: relative; padding: 34px 40px 22px; color: #3a2a1c;
+  font-family: "Caveat", cursive; font-size: 25px; line-height: 1.25;
+  /* torn top edge */
+  clip-path: polygon(0 3%, 6% 0, 13% 2.5%, 21% 0.5%, 30% 3%, 38% 1%, 47% 2.8%, 55% 0.3%,
+    64% 2.4%, 72% 0.6%, 81% 3%, 89% 0.8%, 95% 2.6%, 100% 1%, 100% 100%, 0 100%);
+  background:
+    radial-gradient(ellipse at 85% 95%, rgba(255,190,110,0.30), transparent 55%),  /* lantern light */
+    linear-gradient(180deg, transparent 49.6%, rgba(90,60,30,0.10) 50%, transparent 50.6%), /* fold */
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(110,75,35,0.28) 100%),  /* aged edges */
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.15  0 0 0 0.10 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),
+    #e6dbc1; }
+
+.sheet .page { position: absolute; top: 18px; right: 30px; font-size: 18px; color: #7d7468; }
+.sheet .story { white-space: pre-wrap; }
+.sheet .task { font-family: "Special Elite", monospace; font-size: 15px; line-height: 1.5;
+  margin-top: 14px; color: #2a211a; }
+.sheet .task:empty { display: none; }
+
+.sheet .line { display: flex; align-items: baseline; gap: 10px; margin-top: 16px;
+  font-size: 21px; color: #6b5a48; }
+.sheet .line input { flex: 1; background: transparent; border: none; outline: none;
+  border-bottom: 1.5px solid #6b5a48; padding: 2px 4px;
+  font-family: "Special Elite", monospace; font-size: 16px; color: #1f1812; }
+
+.sheet .feedback { min-height: 1.1em; margin-top: 4px; font-size: 21px; color: #6f6a66; transform: rotate(-1deg); }
+.sheet .margin { font-size: 20px; color: #6f6a66; }
+.sheet .margin div { transform: rotate(-1.5deg); margin-top: 4px; }
+.sheet .margin div::before { content: "\2192  "; }
+
+.sheet .stamp { position: absolute; right: 64px; bottom: 44px; font-size: 92px; color: #9b2a22;
+  opacity: 0; transform: scale(1.8) rotate(-12deg); pointer-events: none; }
+.sheet .stamp.show { animation: stamp 0.35s ease-out forwards; }
+@keyframes stamp { to { opacity: 0.85; transform: scale(1) rotate(-12deg); } }
+
+.sheet .sign { text-align: right; margin-top: 10px; font-size: 26px; }
+.sheet .keys { margin-top: 6px; font-size: 17px; color: #8a7f72; text-align: center; }
+
+.shake { animation: shake 0.35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* ================= worn-paper dialogue box (Mabel, intro, messages) =================
+   Same size and position as before; only the look changes. */
+#dialog { border: none; color: #33261a; padding: 18px 26px 16px;
+  font-family: "Special Elite", monospace; font-size: 15px;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,0.7));
+  /* rough, torn edges on all four sides */
+  clip-path: polygon(0.6% 6%, 5% 1.5%, 11% 4%, 18% 0.8%, 26% 3.5%, 34% 1%, 42% 4%, 50% 0.5%,
+    58% 3%, 66% 0.8%, 74% 4%, 82% 1.2%, 90% 3.6%, 96% 0.6%, 99.4% 5%,
+    100% 30%, 99.2% 55%, 100% 80%, 99.3% 95%,
+    95% 99%, 88% 96.5%, 80% 99.4%, 71% 96.8%, 62% 99.2%, 53% 97%, 44% 99.5%, 35% 96.6%,
+    26% 99%, 17% 96.4%, 9% 99.3%, 3% 97%, 0% 94%, 0.7% 70%, 0% 45%, 0.6% 22%);
+  background:
+    radial-gradient(circle at 88% 30%, transparent 26px, rgba(110,70,30,0.22) 28px, rgba(110,70,30,0.10) 31px, transparent 34px), /* coffee ring */
+    radial-gradient(circle at 12% 72%, rgba(120,80,40,0.25) 0 2px, transparent 4px),      /* foxing spots */
+    radial-gradient(circle at 63% 22%, rgba(120,80,40,0.20) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 37% 84%, rgba(120,80,40,0.18) 0 2.5px, transparent 5px),
+    radial-gradient(circle at 78% 78%, rgba(120,80,40,0.15) 0 1px, transparent 3px),
+    linear-gradient(90deg, transparent 32.8%, rgba(80,50,20,0.13) 33.1%, rgba(255,255,255,0.10) 33.5%, transparent 34%),   /* fold */
+    linear-gradient(90deg, transparent 66.2%, rgba(80,50,20,0.10) 66.5%, rgba(255,255,255,0.08) 66.9%, transparent 67.3%),
+    radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(95,60,25,0.42) 100%),     /* darkened, burnt edges */
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence baseFrequency='0.8' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.24  0 0 0 0 0.12  0 0 0 0.16 0'/></filter><rect width='180' height='180' filter='url(%23n)'/></svg>"),
+    #d6c49e; }
+#dialog-who { font-family: "Caveat", cursive; font-size: 24px; color: #5a3a22; margin-bottom: 2px; }
+#dialog-text { color: #2e2216; line-height: 1.55; }
+#dialog-input { background: transparent; border: none; border-bottom: 1.5px solid #6b5a48;
+  color: #1f1812; font-family: "Special Elite", monospace; }
+#dialog-hint { color: #6f6a66; font-family: "Caveat", cursive; font-size: 19px; }
+#dialog-status.ok { color: #2f5a2c; }
+#dialog-status.bad { color: #9b2a22; }
+#dialog button { background: transparent; color: #5a3f28; border: none;
+  border-bottom: 1px dashed rgba(90,63,40,0.6); padding: 2px 4px; margin-right: 18px;
+  font-family: "Special Elite", monospace; font-size: 14px; }
+#dialog button:hover { color: #2e2216; }
+#dialog button:focus { outline: none; color: #2e2216; border-bottom-style: solid; }

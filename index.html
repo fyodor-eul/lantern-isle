@@ -3,11 +3,15 @@
   <head><meta charset="UTF-8" /><title>Lantern Isle</title></head>
   <body>
     <div id="game"></div>
-    <div id="help">Arrows / WASD: move &nbsp;·&nbsp; E: interact &nbsp;·&nbsp; Esc: close</div>
+    <div id="help">Arrows / A D: walk &nbsp;·&nbsp; Shift: run &nbsp;·&nbsp; Space: jump &nbsp;·&nbsp; E: interact &nbsp;·&nbsp; Esc: close</div>
 
     <div id="terminal-panel" class="hidden">
-      <div class="panel-title"><span>mabel:/dev/ttyS0</span><span>[Esc] close</span></div>
-      <div id="terminal"></div>
+      <div class="crt-screen"><div id="terminal"></div></div>
+      <div class="crt-bottom">
+        <span class="crt-brand">MABEL</span>
+        <span class="crt-hint">[Esc] close</span>
+        <span class="crt-controls"><i class="knob"></i><i class="knob"></i><i class="power"></i><i class="led"></i></span>
+      </div>
     </div>
 
     <div id="dialog" class="hidden">
@@ -20,6 +24,20 @@
         <button id="btn-submit">Answer [Enter]</button>
         <button id="btn-hint">Hint</button>
         <button id="btn-close">Close [Esc]</button>
+      </div>
+    </div>
+
+    <div id="note" class="note-hidden">
+      <div class="sheet">
+        <div class="page"></div>
+        <div class="story"></div>
+        <div class="task"></div>
+        <label class="line">Your answer:<input id="note-input" autocomplete="off" spellcheck="false" /></label>
+        <div class="feedback"></div>
+        <div class="margin"></div>
+        <div class="stamp">&#10003;</div>
+        <div class="sign">&mdash; I.</div>
+        <div class="keys"></div>
       </div>
     </div>
 
