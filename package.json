@@ -1,0 +1,19 @@
+{
+  "name": "lantern-isle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.3.6"
+  },
+  "dependencies": {
+    "@xterm/xterm": "^6.0.0",
+    "phaser": "^4.2.1",
+    "v86": "^0.5.476"
+  }
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head><meta charset="UTF-8" /><title>Lantern Isle</title></head>
+  <body>
+    <div id="game"></div>
+    <div id="help">Arrows / WASD: move &nbsp;·&nbsp; E: interact &nbsp;·&nbsp; Esc: close</div>
+
+    <div id="terminal-panel" class="hidden">
+      <div class="panel-title"><span>mabel:/dev/ttyS0</span><span>[Esc] close</span></div>
+      <div id="terminal"></div>
+    </div>
+
+    <div id="dialog" class="hidden">
+      <div id="dialog-who"></div>
+      <div id="dialog-text"></div>
+      <input id="dialog-input" autocomplete="off" spellcheck="false" />
+      <div id="dialog-hint"></div>
+      <div id="dialog-status"></div>
+      <div class="buttons">
+        <button id="btn-submit">Answer [Enter]</button>
+        <button id="btn-hint">Hint</button>
+        <button id="btn-close">Close [Esc]</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

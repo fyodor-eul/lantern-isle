@@ -1,0 +1,25 @@
+html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden;
+  font-family: monospace; color: #cfe8d5; }
+#game { position: fixed; inset: 0; }
+#help { position: fixed; left: 12px; bottom: 8px; color: #5a6b60; font-size: 12px; }
+.hidden { visibility: hidden; pointer-events: none; }
+
+#terminal-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: #000; border: 2px solid #3fbf7f; padding: 8px; }
+.panel-title { display: flex; justify-content: space-between; color: #3fbf7f; margin-bottom: 6px; }
+
+#dialog { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+  width: min(720px, 92vw); box-sizing: border-box; background: #000;
+  border: 2px solid #3fbf7f; padding: 12px 16px; }
+#dialog-who { color: #3fbf7f; margin-bottom: 6px; }
+#dialog-text { white-space: pre-wrap; line-height: 1.4; }
+#dialog-input { width: 100%; box-sizing: border-box; margin: 10px 0 4px; padding: 6px;
+  background: #000; color: #cfe8d5; border: 1px solid #2a7a52; font: inherit; }
+#dialog-hint { color: #d9b86c; min-height: 1.2em; margin-top: 6px; }
+#dialog-status { min-height: 1.2em; }
+#dialog-status.ok { color: #3fbf7f; }
+#dialog-status.bad { color: #e06c75; }
+.buttons { margin-top: 8px; }
+button { background: #000; color: #3fbf7f; border: 1px solid #3fbf7f; font: inherit;
+  padding: 4px 10px; margin-right: 8px; cursor: pointer; }
+button:focus { outline: 1px dashed #cfe8d5; }
