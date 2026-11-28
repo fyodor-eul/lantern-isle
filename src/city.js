@@ -1,0 +1,293 @@
+// The journey (opening): clock, departures, wallet, inventory, and the small terminal-style panels
+// for the ticket counter, the kiosk, the departures board and the inventory.
+
+export const TOWN = "Saltgate";
+// TESTING: the wallet is topped up to this on every load (existing saves too). Set to 0 for the real game.
+export const TEST_MONEY = 9999;                  // the small town on the coast; the ferry leaves from there
+const START_TIME = 6 * 60 + 52;                  // 06:52
+const MIN_PER_SEC = 1 / 1.5;                     // one game minute every 1.5 real seconds
+const BOARDING = 10;                             // gates open this many minutes before departure
+
+// One cycle of departures (repeats every CYCLE minutes). Each gate boards one train at a time.
+const CYCLE = 140;
+const BASE = [
+  ["06:44", "Northgate", 1], ["06:52", "Eastworks", 3], ["07:01", "Northgate", 1], ["07:09", "Relay District", 3],
+  ["07:20", TOWN, 2], ["07:26", "Eastworks", 1], ["07:34", "Relay District", 3], ["07:41", "Northgate", 1],
+  ["07:48", TOWN, 3], ["07:55", "Eastworks", 2], ["08:03", "Northgate", 1], ["08:12", "Relay District", 3],
+  ["08:20", TOWN, 2], ["08:27", "Eastworks", 1], ["08:35", "Northgate", 3], ["08:44", "Relay District", 2],
+  ["08:52", TOWN, 1],
+].map(([t, dest, gate]) => ({ t: +t.slice(0, 2) * 60 + +t.slice(3), dest, gate }));
+
+export const FARES = { "Northgate": 6, "Relay District": 5, "Eastworks": 8, [TOWN]: 22 };
+
+export const ITEMS = {
+  phone:      { name: "Phone", desc: "Brightline issue. Messages, time, balance." },
+  ticket:     { name: "Ticket", desc: "" },
+  coffee:     { name: "Coffee", desc: "Paper cup. Still warm.", price: 3 },
+  newspaper:  { name: "Newspaper", desc: "The Brightline Times. Today's edition.", price: 2 },
+  cigarettes: { name: "Cigarettes", desc: "A pack of five. Ration brand.", price: 6, count: 5 },
+  umbrella:   { name: "Umbrella", desc: "Black. Folding. The coast is wet, they say.", price: 12 },
+  note:       { name: "Note", desc: "Folded small. Pencil. No name." },
+  keys:       { name: "Lighthouse keys", desc: "A ring of two. The big one is the lamp room. The small one fits nothing she ever found." },
+  notebook:   { name: "Ines's notebook", desc: "Hers. Never filed." },
+  lantern:    { name: "Lantern", desc: "The keeper's lantern. Sticks in the cold. Hit it twice, gently." },
+  torch:      { name: "Torch", desc: "Electric. Brightline issue. A cold white beam. F to switch it on.", price: 15 },
+};
+export const SLOTS = 9;   // hotbar shortcuts (keys 1-9); the bag (I) holds everything
+export const SHOP = ["coffee", "newspaper", "cigarettes", "umbrella", "torch"];
+
+const hhmm = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
+export const city = {
+  time: START_TIME, money: TEST_MONEY || 40, inv: { phone: 1 }, ticket: null, boarded: false,
+  // hotbar: 6 slots of item ids, the one in his hand (-1: hands in pockets)
+  slots: ["phone", null, null, null, null, null, null, null, null], sel: -1,
+  onBag: null,          // (id) => ...  a new item didn't fit on the hotbar and went into the bag
+  onPutOut: null,       // () => ...    he dropped a lit cigarette
+  sips: 0,              // sips taken from the current coffee (3 and it's gone)
+  lit: 0,               // seconds left on a lit cigarette
+  cig: "hand",          // where the cigarette is: "hand" (cigarette slot selected) or "mouth" (F toggles)
+  umbrellaOpen: false,
+  torchOn: false,       // the torch is on (only while it's in his hand)
+  chapter: "station",   // "station" (Central Station, the train) | "saltgate" (the night on the coast)
+  flags: {},            // saltgate: note, met, room, slept
+  wet: 0,               // seconds out in the rain without the umbrella open
+
+  load(s) {
+    if (!s) return;
+    Object.assign(this, { time: s.time, money: s.money, inv: { ...s.inv }, ticket: s.ticket ?? null, boarded: !!s.boarded,
+                          sel: s.sel ?? -1, sips: s.sips || 0, chapter: s.chapter || "station", flags: { ...(s.flags || {}) }, wet: s.wet || 0 });
+    if (TEST_MONEY && this.money < TEST_MONEY) this.money = TEST_MONEY;
+    this.slots = Array.from({ length: SLOTS }, (_, i) => (s.slots || [])[i] ?? null);   // older saves had 6
+    for (const id of Object.keys(this.inv)) if (!this.slots.includes(id) && this.slots.includes(null)) this.slots[this.slots.indexOf(null)] = id;
+  },
+  save() { return { time: this.time, money: this.money, inv: this.inv, ticket: this.ticket, boarded: this.boarded,
+                    slots: this.slots, sel: this.sel, sips: this.sips, chapter: this.chapter, flags: this.flags, wet: this.wet }; },
+  // what's in his hand
+  held() { const id = this.sel >= 0 ? this.slots[this.sel] : null; return id && this.has(id) ? id : null; },
+  select(i) {
+    this.sel = this.sel === i ? -1 : i;
+    // an open umbrella stays up: it moves to his other hand while this one holds something else
+    if (this.held() !== "torch") this.torchOn = false;               // put the torch away: it clicks off
+    // a lit cigarette in his hand when he picks something else: he drops it and grinds it out
+    // (one between his lips stays there; take it out with F first)
+    if (this.lit > 0 && this.cig === "hand" && this.held() !== "cigarettes") { this.lit = 0; this.onPutOut?.(); }
+  },
+  tick(dt) { this.time += dt * MIN_PER_SEC; },
+  wait(min) { this.time += min; },
+  clock() { return hhmm(this.time); },
+  fmt: hhmm,
+
+  // trains near now (the base cycle shifted by whole cycles)
+  trains() {
+    const c = Math.floor((this.time - BASE[0].t) / CYCLE);
+    const out = [];
+    for (const k of [c - 1, c, c + 1]) for (const b of BASE) out.push({ ...b, t: b.t + k * CYCLE });
+    return out.sort((a, b) => a.t - b.t);
+  },
+  status(tr) {
+    if (this.time >= tr.t) return "DEPARTED";
+    if (this.time >= tr.t - BOARDING) return "BOARDING";
+    return "ON TIME";
+  },
+  // the train boarding at this gate right now, if any
+  boarding(gate) { return this.trains().find((tr) => tr.gate === gate && this.status(tr) === "BOARDING") || null; },
+  // the rows a departures board shows
+  board(n = 6) { return this.trains().filter((tr) => tr.t >= this.time - 2).slice(0, n); },
+  next(dest) { return this.trains().find((tr) => tr.dest === dest && tr.t > this.time); },
+
+  has(id) { return (this.inv[id] || 0) > 0; },
+  // the same item stacks (one slot, a count); a new kind fills the first free hotbar slot, or goes into the bag
+  add(id, n = 1) {
+    const had = this.has(id);
+    this.inv[id] = (this.inv[id] || 0) + n;
+    if (!this.slots.includes(id)) {
+      const i = this.slots.indexOf(null);
+      if (i >= 0) this.slots[i] = id;
+      else if (!had) this.onBag?.(id);
+    }
+  },
+  // put an item on hotbar slot i (the item that was there goes back to the bag)
+  assign(id, i) {
+    const old = this.slots.indexOf(id);
+    if (old >= 0) this.slots[old] = null;
+    this.slots[i] = id;
+  },
+  take(id, n = 1) {
+    this.inv[id] = Math.max(0, (this.inv[id] || 0) - n);
+    if (!this.inv[id]) { delete this.inv[id]; const i = this.slots.indexOf(id); if (i >= 0) this.slots[i] = null; }
+  },
+
+  objective(roomKey) {
+    if (this.chapter === "saltgate") {
+      const f = this.flags;
+      if (!f.note) return `${TOWN}. Find somewhere to stay.`;
+      if (!f.met) return "The alley behind the fish market. Eight o'clock.";
+      if (!f.room) return "The inn: The Low Tide. Get a room.";
+      if (!f.slept) return "Get some sleep. The room is upstairs.";
+      return "The pier, 06:00. Ask for Bram.";
+    }
+    if (roomKey === "express" || this.boarded) return `On the train to ${TOWN}.`;
+    if (this.ticket !== TOWN) return `Buy a ticket to ${TOWN}.`;
+    const tr = this.next(TOWN);
+    if (!tr) return "";
+    const st = this.status(tr);
+    if (st === "BOARDING") return `${TOWN} ${hhmm(tr.t)}: Gate ${tr.gate} is boarding. Queue there.`;
+    return `${TOWN} ${hhmm(tr.t)}, Gate ${tr.gate}. Boarding from ${hhmm(tr.t - BOARDING)}.`;
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Panels: one at a time, keyboard only (↑ ↓ Enter Esc). While a panel is open the game is paused.
+let panel = null;
+export const panelOpen = () => panel !== null;
+
+function openPanel(render, onKey) {
+  closePanel();
+  const el = document.createElement("div");
+  el.id = "cpanel";
+  document.body.appendChild(el);
+  const key = (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); return closePanel(); }
+    onKey(e);
+  };
+  window.addEventListener("keydown", key, true);
+  panel = { el, key, render };
+  render(el);
+}
+export function closePanel() {
+  if (!panel) return;
+  window.removeEventListener("keydown", panel.key, true);
+  panel.el.remove(); const done = panel.done; panel = null; done?.();
+}
+const rerender = () => panel?.render(panel.el);
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+// a list you move through with ↑ ↓ and pick with Enter
+function listPanel({ title, rows, hint, onPick, onClose, footer }) {
+  let sel = 0;
+  openPanel((el) => {
+    const r = rows();
+    sel = Math.min(sel, Math.max(0, r.length - 1));
+    el.innerHTML = `<div class="ct"><span>${esc(title)}</span><span>₡ ${city.money}</span></div>` +
+      r.map((row, i) => `<div class="cr${i === sel ? " sel" : ""}${row.dim ? " dim" : ""}">` +
+        `<span>${i === sel ? "›" : " "} ${esc(row.left)}</span><span>${esc(row.right || "")}</span></div>`).join("") +
+      (footer ? `<div class="cf">${esc(footer(r[sel]))}</div>` : "") +
+      `<div class="ck">${esc(hint)}</div>`;
+  }, (e) => {
+    const r = rows();
+    if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); sel = (sel + 1) % r.length; rerender(); }
+    else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); sel = (sel - 1 + r.length) % r.length; rerender(); }
+    else if (e.key === "Enter" || e.key === "i") { e.preventDefault(); if (r[sel]) onPick(r[sel], rerender); }
+  });
+  panel.done = onClose;
+}
+
+// --- ticket counter -----------------------------------------------------------------------------
+// done(result): "bought" | "department" (couldn't pay, charged to the department) | null
+export function openCounter(done) {
+  let result = null, msg = "";
+  listPanel({
+    title: "CENTRAL STATION · TICKETS",
+    rows: () => Object.entries(FARES).map(([dest, fare]) => {
+      const tr = city.next(dest);
+      return { dest, fare, left: `${dest.padEnd(15)} ₡${String(fare).padStart(3)}`, right: tr ? `next ${hhmm(tr.t)}  G${tr.gate}` : "" };
+    }),
+    footer: () => msg || "One way. Valid today, any train.",
+    hint: "[↑↓] choose   [Enter] buy   [Esc] leave",
+    onPick: (row, again) => {
+      if (city.ticket === row.dest) { msg = "You already have that ticket."; return again(); }
+      if (city.money < row.fare) {
+        if (row.dest !== TOWN) { msg = "Not enough credit."; return again(); }
+        city.ticket = TOWN; city.add("ticket"); result = "department";   // no softlock: the department pays
+        return closePanel();
+      }
+      city.money -= row.fare;
+      if (city.ticket) city.take("ticket");                               // one ticket at a time
+      city.ticket = row.dest; city.add("ticket");
+      result = "bought"; msg = `Ticket: ${row.dest}. ₡${row.fare} deducted.`;
+      again();
+    },
+    onClose: () => done?.(result),
+  });
+}
+
+// --- kiosk ----------------------------------------------------------------------------------------
+export function openShop(done) {
+  let msg = "", bought = [];
+  listPanel({
+    title: "KIOSK",
+    rows: () => SHOP.map((id) => ({ id, left: `${ITEMS[id].name.padEnd(12)} ₡${String(ITEMS[id].price).padStart(3)}`,
+                                    right: city.has(id) ? `have ${city.inv[id]}` : "", dim: city.money < ITEMS[id].price })),
+    footer: (row) => msg || (row ? ITEMS[row.id].desc : ""),
+    hint: "[↑↓] choose   [Enter] buy   [Esc] leave",
+    onPick: (row, again) => {
+      const it = ITEMS[row.id];
+      if (city.money < it.price) { msg = "Not enough credit."; return again(); }
+      city.money -= it.price; city.add(row.id, it.count || 1); bought.push(row.id);
+      msg = `${it.name}. ₡${it.price}.`; again();
+    },
+    onClose: () => done?.(bought),
+  });
+}
+
+// --- departures board (the full list) ------------------------------------------------------------
+export function openBoard(done) {
+  const tick = setInterval(rerender, 500);
+  openPanel((el) => {
+    el.innerHTML = `<div class="ct"><span>DEPARTURES</span><span>${city.clock()}</span></div>` +
+      `<div class="cr dim"><span>TIME  DESTINATION      GATE</span><span>STATUS</span></div>` +
+      city.board(8).map((tr) => {
+        const st = city.status(tr);
+        return `<div class="cr${st === "BOARDING" ? " sel" : ""}${st === "DEPARTED" ? " dim" : ""}">` +
+          `<span>${hhmm(tr.t)} ${esc(tr.dest.padEnd(16))} ${tr.gate}</span><span>${st}</span></div>`;
+      }).join("") + `<div class="ck">[Esc] close</div>`;
+  }, () => {});
+  panel.done = () => { clearInterval(tick); done?.(); };
+}
+
+// --- inventory --------------------------------------------------------------------------------------
+// The bag (I): everything he owns, as a grid. Arrows choose; 1-9 put it on that hotbar slot;
+// Enter puts it in his hand (onto the bar if it isn't there yet). Using it is F in the game.
+export function openInventory(done) {
+  let sel = 0, msg = "", picked = null;
+  const COLS = 5;
+  const ids = () => Object.keys(city.inv);
+  const nameOf = (id) => (id === "ticket" ? `Ticket: ${city.ticket}` : ITEMS[id].name);
+  const icon = (id) => `<img src="/items/${id}.png" alt="">`;
+  openPanel((el) => {
+    const list = ids();
+    sel = Math.min(sel, Math.max(0, list.length - 1));
+    const id = list[sel];
+    el.className = "bag";
+    el.innerHTML = `<div class="ct"><span>INVENTORY</span><span>₡ ${city.money}</span></div>` +
+      `<div class="bag-bar">${city.slots.map((s, i) => `<div class="bag-slot${i === city.sel ? " held" : ""}"><b>${i + 1}</b>${s && city.has(s) ? icon(s) : ""}</div>`).join("")}</div>` +
+      `<div class="bag-grid">${list.map((it, i) => `<div class="bag-cell${i === sel ? " sel" : ""}">${icon(it)}` +
+        `<span class="bag-name">${esc(nameOf(it))}</span>${city.inv[it] > 1 ? `<span class="bag-n">×${city.inv[it]}</span>` : ""}` +
+        `${city.slots.includes(it) ? `<span class="bag-k">${city.slots.indexOf(it) + 1}</span>` : ""}</div>`).join("") || `<div class="bag-empty">Empty.</div>`}</div>` +
+      `<div class="cf">${esc(msg || (id ? (id === "ticket" ? `One way to ${city.ticket}. Valid today, any train.` : ITEMS[id].desc) : ""))}</div>` +
+      `<div class="ck">[←↑→↓] choose   [1-9] put on that slot   [Enter] hold it   [Esc / E] close</div>`;
+  }, (e) => {
+    const list = ids(), n = list.length;
+    const k = e.key;
+    if (k === "e" || k === "E") { e.preventDefault(); return closePanel(); }
+    if (!n) return;
+    if (k === "ArrowRight" || k === "d") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
+    else if (k === "ArrowLeft" || k === "a") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
+    else if (k === "ArrowDown" || k === "s") { e.preventDefault(); sel = Math.min(n - 1, sel + COLS); msg = ""; }
+    else if (k === "ArrowUp" || k === "w") { e.preventDefault(); sel = Math.max(0, sel - COLS); msg = ""; }
+    else if (/^[1-9]$/.test(k)) { e.preventDefault(); city.assign(list[sel], +k - 1); msg = `${nameOf(list[sel])} → slot ${k}.`; }
+    else if (k === "Enter" || k === "i") { e.preventDefault(); picked = list[sel]; return closePanel(); }
+    else return;
+    rerender();
+  });
+  panel.done = () => {
+    if (picked) {
+      let i = city.slots.indexOf(picked);
+      if (i < 0) { i = city.slots.indexOf(null); if (i < 0) i = Math.max(city.sel, 0); city.assign(picked, i); }
+      city.sel = -1; city.select(i);                  // in his hand now
+    }
+    done?.(picked);
+  };
+}

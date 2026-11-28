@@ -1,21 +1,24 @@
 {
-  "name": "lantern-isle",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "devDependencies": {
-    "vite": "^8.3.6"
-  },
+  "name": "li",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "dependencies": {
     "@fontsource/caveat": "^5.3.0",
+    "@fontsource/im-fell-english": "^5.3.0",
+    "@fontsource/im-fell-english-sc": "^5.3.0",
     "@fontsource/special-elite": "^5.3.0",
+    "@fontsource/unifrakturmaguntia": "^5.3.0",
     "@xterm/xterm": "^6.0.0",
     "phaser": "^4.2.1",
-    "v86": "^0.5.476"
-  }
+    "v86": "^0.5.476",
+    "vite": "^8.3.8"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }

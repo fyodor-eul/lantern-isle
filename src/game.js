@@ -1,8 +1,11 @@
 import Phaser from "phaser";
+import { CITY_ROOMS, drawPlaceholder } from "./rooms.js";
+import { preloadNPCs, People } from "./npcs.js";
+import { city, panelOpen, ITEMS, SLOTS } from "./city.js";
 
 // Side-view lighthouse room: dark, lit by the keeper's lantern, Mabel's screen and the moon.
 const VIEW_W = 320, VIEW_H = 180;
-const ROOM_W = 760;            // wider than the screen: the camera follows the keeper
+const ROOM_W = 760;            // the lighthouse is wider than the screen: the camera follows the keeper
 // Layout, left to right: the console room (desk + Mabel) | stone partition with a door | the main room
 const DOOR_X = 346;            // centre of the doorway in the partition
 const FLOOR = 156;             // y of the floor line (where his feet are)
@@ -13,25 +16,95 @@ const FEET = { stand: 71 / 84, back: 71 / 84, walk: 73 / 84, jump: 73 / 84 };
 // Where his lantern hand is (x, y of the bottom of the hand) inside each 84x84 frame,
 // measured from the sprites. The lantern hangs from this point, so it moves with his hand.
 const HANDS = {
-  walk: [[38, 53], [38, 53], [38, 53], [38, 53], [38, 53], [38, 53]],   // the lantern hand holds still
-  stand: [37, 51],
-  back: [49, 51],
+  walk: [[38, 48], [38, 48], [38, 48], [38, 48], [38, 48], [38, 48]],   // the lantern hand holds still
+  stand: [37, 46],
+  back: [49, 46],
+  hold: [47, 41],          // elbow bent 90°, forearm level, hand in front of him (coffee, phone, open umbrella...)
+  far: [53, 37], farWalk: [51, 37],   // his far hand, forward, holding the umbrella while the near hand is busy
 };
 const SPRITE_CX = 42;   // horizontal centre of the 84 px frame
+
+// Items he can hold (hotbar). Grip: where the hand holds the little sprite (fraction of its size).
+const HELD_ITEMS = ["phone", "ticket", "coffee", "newspaper", "cigarettes", "umbrella", "note", "keys", "notebook", "torch", "cig", "cig_lit"];
+// where his mouth is (the cigarette sits here when it's not in his hand), per pose
+const MOUTH = { stand: [45, 20], walk: [49, 23] };
+const GRIP = { phone: [0.5, 0.6], ticket: [0.5, 0.5], coffee: [0.5, 0.5], newspaper: [0.4, 0.6],
+               cigarettes: [0.5, 0.5], umbrella: [0.33, 0.07], cig: [0.25, 0.5], cig_lit: [0.25, 0.5], umbrella_open: [15 / 27, 1],
+               note: [0.5, 0.5], keys: [0.4, 0.2], notebook: [0.5, 0.5], torch: [0.3, 0.5] };
+// a closed umbrella or a cigarette hangs from a straight arm; everything else is held up in front of him
+const ARM_DOWN = new Set(["umbrella", "cigarettes"]);
 
 // Extra height (px) added to each jump frame, on top of the lift already drawn in the frames
 const JUMP_LIFT = [0, 0, 0, 2, 10, 12, 4, 0];
 
-export function startGame({ ui, onInteract, activity = { last: 0 } }) {
-  class Lighthouse extends Phaser.Scene {
-    constructor() { super("lighthouse"); }
+// dark: start with the lantern unlit (first play); onLit runs once it's lit.
+// paused(): true while something else (the prologue) owns the keyboard.
+// room: where to start ("lighthouse" or a city room). onRoomChange(room) is called after every door.
+export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false, onLit = null, paused = () => false,
+                            room = "lighthouse", onRoomChange = null, onCheck = null, onGate = null, onArrive = null,
+                            onUse = null, onTrigger = null, canExit = null, onCaught = null }) {
+  const busy = () => ui.isOpen() || paused() || panelOpen();
+
+  // 1-9: hold that slot (again: put it away)   F: use what he's holding.
+  // A plain window listener, registered once for the whole game: Phaser's key queue could deliver a press twice.
+  let currentRoom = null;
+  window.addEventListener("keydown", (event) => {
+    const r = currentRoom;
+    if (!r || !r.hotbar || busy() || r.leaving || event.repeat) return;
+    const n = "123456789".indexOf(event.key);
+    if (n >= 0) { event.preventDefault(); city.select(n); r.refreshHotbar(); r.showHeldName(); return; }
+    if (event.key === "f" || event.key === "F") {
+      const id = city.held();
+      if (id) { event.preventDefault(); onUse?.(id); r.refreshHotbar(); }
+    }
+  });
+  const ROOMS = {
+    lighthouse: { title: "Lighthouse", width: ROOM_W, spawn: 420, lantern: true },
+    ...CITY_ROOMS,
+  };
+  let firstRoom = ROOMS[room] ? room : "lighthouse";
+  class Room extends Phaser.Scene {
+    constructor() { super("room"); }
+
+    // data from a door: { room, x, facing }
+    init(data) {
+      this.roomKey = data?.room || firstRoom;
+      this.room = ROOMS[this.roomKey];
+      this.roomW = this.room.width;
+      this.spawnX = data?.x ?? this.room.spawn;
+      for (const e of Object.values(this.room.exits || {}))          // never start on top of a door
+        if (Math.abs(this.spawnX - e.x) < 34) this.spawnX = e.x + (e.x < this.roomW / 2 ? 40 : -40);
+      this.spawnFacing = data?.facing ?? 1;
+      this.leaving = false;
+    }
 
     preload() {
       this.load.spritesheet("walk", "/sprites/keeper_walk.png", { frameWidth: 84, frameHeight: 84 });
       this.load.spritesheet("jump", "/sprites/keeper_jump.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.image("stand", "/sprites/keeper_south-east.png");
+      this.load.image("stand", "/sprites/keeper_south-east.png");                // island: lantern hand out, other hand in pocket
+      this.load.image("stand_city", "/sprites/keeper_south-east_pockets.png");  // city: both hands in his pockets
+      this.load.image("stand_hold", "/sprites/keeper_south-east_hold.png");     // elbow bent, holding something up
+      this.load.spritesheet("walk_hold", "/sprites/keeper_walk_hold.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_city", "/sprites/keeper_walk_pockets.png", { frameWidth: 84, frameHeight: 84 });
+      // the same three poses + his far arm forward, holding the umbrella up (both hands busy)
+      this.load.image("stand_city_umb", "/sprites/keeper_south-east_pockets_umb.png");
+      this.load.image("stand_hold_umb", "/sprites/keeper_south-east_hold_umb.png");
+      this.load.image("stand_umb", "/sprites/keeper_south-east_umb.png");
+      this.load.spritesheet("walk_city_umb", "/sprites/keeper_walk_pockets_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_hold_umb", "/sprites/keeper_walk_hold_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_umb", "/sprites/keeper_walk_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.image("back", "/sprites/keeper_north-east.png");
       this.load.image("lantern", "/sprites/lantern.png");
+      preloadNPCs(this);
+      for (const id of Object.keys(ITEMS)) this.load.image(`icon_${id}`, `/items/${id}.png`);   // hotbar icons
+      for (const id of HELD_ITEMS) this.load.image(`held_${id}`, `/items/held_${id}.png`);       // in his hand
+      this.load.image("umbrella_open", "/items/umbrella_open.png");
+      this.load.image("umbrella_front", "/items/umbrella_front.png");   // held up by his far hand, in front of him
+      this.load.image("fig_ines", "/sprites/cast/ines/west.png");          // drawn as a silhouette
+      for (const [key, r] of Object.entries(CITY_ROOMS)) if (r.bg) {
+        const art = r.bg === true ? key : r.bg;           // bg: "gatehall" -> rooms can share a painting
+        if (!this.textures.exists(`room_${art}`)) this.load.image(`room_${art}`, `/rooms/${art}.png`);
+      }
       for (const name of ["desk", "mabel", "corkboard", "shelf_binders", "fusebox", "clock", "partition", "door",
                           "tidechart", "islandmap", "barometer", "oilskin", "jarshelf", "calendar"]) {
         this.load.image(name, `/props/${name}.png`);
@@ -40,73 +113,385 @@ export function startGame({ ui, onInteract, activity = { last: 0 } }) {
 
     create() {
       this.input.keyboard.disableGlobalCapture();
-      this.makeGlowTexture();
-      this.drawRoom();
+      if (!this.textures.exists("glow")) this.makeGlowTexture();
+      this.isLighthouse = this.roomKey === "lighthouse";
 
-      // Interactable things: name -> x position along the floor
-      this.things = {
-        desk:  { x: 184 },
-        mabel: { x: 290 },
-        table: { x: 470 },
-      };
-
-      // Lights (additive glows)
-      this.glow(558, 76, 0x7fa6c8, 1.5, 0.07);               // moonlight through the window
-      this.monitorGlow = this.glow(183, 104, 0xc8d4e0, 0.7, 0.12);   // the main screen
-      this.glow(141, 109, 0x3fbf7f, 0.45, 0.07);             // the graph screen
-      this.glow(290, 110, 0x3fbf7f, 0.7, 0.07);              // Mabel's LEDs
-      this.glow(470, 134, 0xf2e6c9, 0.25, 0.06);             // the note, faintly
+      if (this.isLighthouse) {
+        this.drawRoom();
+        // Interactable things: name -> x position along the floor
+        this.things = {
+          desk:  { x: 184 },
+          mabel: { x: 290 },
+          table: { x: 470 },
+        };
+        // Lights (additive glows)
+        this.glow(558, 76, 0x7fa6c8, 1.5, 0.07);               // moonlight through the window
+        this.monitorGlow = this.glow(183, 104, 0xc8d4e0, 0.7, 0.12);   // the main screen
+        this.glow(141, 109, 0x3fbf7f, 0.45, 0.07);             // the graph screen
+        this.glow(290, 110, 0x3fbf7f, 0.7, 0.07);              // Mabel's LEDs
+        this.glow(470, 134, 0xf2e6c9, 0.25, 0.06);             // the note, faintly
+      } else {
+        if (this.room.bg) this.add.image(0, 0, `room_${this.room.bg === true ? this.roomKey : this.room.bg}`).setOrigin(0, 0).setDepth(0);
+        else drawPlaceholder(this, this.room, FLOOR, VIEW_H);
+        this.things = { ...(this.room.things || {}) };
+      }
+      // doors to other rooms are things too, marked with exit
+      for (const [name, e] of Object.entries(this.room.exits || {})) this.things[name] = { ...e, exit: true };
 
       // The keeper
-      this.anims.create({
+      if (!this.anims.exists("walk")) this.anims.create({
         key: "walk", frameRate: 8, repeat: -1,
         frames: this.anims.generateFrameNumbers("walk", { start: 0, end: 5 }),
       });
-      this.anims.create({
+      if (!this.anims.exists("walk_city")) this.anims.create({
+        key: "walk_city", frameRate: 8, repeat: -1,
+        frames: this.anims.generateFrameNumbers("walk_city", { start: 0, end: 5 }),
+      });
+      for (const k of ["walk_city_umb", "walk_hold_umb", "walk_umb"]) if (!this.anims.exists(k))
+        this.anims.create({ key: k, frameRate: 8, repeat: -1, frames: this.anims.generateFrameNumbers(k, { start: 0, end: 5 }) });
+      if (!this.anims.exists("walk_hold")) this.anims.create({
+        key: "walk_hold", frameRate: 8, repeat: -1,
+        frames: this.anims.generateFrameNumbers("walk_hold", { start: 0, end: 5 }),
+      });
+      if (!this.anims.exists("jump")) this.anims.create({
         key: "jump", frameRate: 14, repeat: 0,
         frames: this.anims.generateFrameNumbers("jump", { start: 0, end: 7 }),
       });
-      this.player = this.add.sprite(420, FLOOR + 1, "stand").setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
-      this.facing = 1;
+      this.standKey = this.room.lantern ? "stand" : "stand_city";   // hands in his pockets unless he's holding the lantern
+      this.walkKey = this.room.lantern ? "walk" : "walk_city";
+      this.player = this.add.sprite(this.spawnX, FLOOR + 1, this.standKey).setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
+      this.facing = this.spawnFacing;
+      this.player.setFlipX(this.facing < 0);
+
+      // City people: queues, gates, commuters, officers
+      this.people = this.isLighthouse ? null
+        : new People(this, this.room, FLOOR, { active: (q) => (q.gate ? !!city.boarding(q.gate) : true) });
+      if (this.room.journey) this.makeJourneyHud();
+      this.makeWeather();
+      // people drawn by hand (Ines in the alley): a pure black shape, she can step out of the dark and fade back into it
+      this.figures = {};
+      for (const f of this.room.figures || []) {
+        const img = this.add.image(f.x, FLOOR + 1, f.tex).setOrigin(0.5, 77 / 96).setDepth(2.7).setFlipX(f.face > 0);
+        if (f.silhouette) img.setTint(0x000000);            // multiply by black: every pixel goes black, the outline stays
+        if (f.hidden) img.setAlpha(0);
+        this.figures[f.id] = img;
+      }
+      this.fired = new Set();                              // triggers already fired this visit
+      if (this.room.ride)                                   // the train: a while, then the coast
+        this.time.delayedCall(this.room.ride, () => onArrive?.(this.roomKey));
+      if (this.room.sway)                                   // train / bus: the floor moves now and then
+        this.time.addEvent({ delay: 2600, loop: true, callback: () => this.cameras.main.shake(500, 0.004) });
 
       // His lantern + its light
       this.lantern = this.add.image(0, 0, "lantern").setOrigin(0.5, 0);
       this.lanternLight = this.glow(0, 0, 0xffa24a, 0.57, 0.24);   // radius 0.57 = 30% of the old 1.9
       this.lanternCore = this.glow(0, 0, 0xffd28a, 0.15, 0.30).setDepth(4);   // small hot core over the lantern itself
 
+      this.hasLantern = !!this.room.lantern;               // only on the island
+      // hotbar + whatever is in his hand (not on the island: there the hand holds the lantern)
+      this.heldImg = this.add.image(0, 0, "held_phone").setVisible(false).setDepth(4).setTint(0xb8b8b8);
+      this.mouthImg = this.add.image(0, 0, "held_cig_lit").setVisible(false).setDepth(4).setTint(0xc8c8c8);
+      // the umbrella in his other hand (when it's up and this hand holds something else): behind his body
+      this.umbImg = this.add.image(0, 0, "umbrella_front").setVisible(false).setDepth(2.5).setTint(0xb8b8b8);
+      // the torch beam: a cone of cold light, drawn over the dark (additive)
+      this.beam = this.add.graphics().setDepth(6.5).setBlendMode(Phaser.BlendModes.ADD);
+      this.smoke = 0;
+      this.makeHotbar();                                   // everywhere: one bag for the whole game
+      this.showLantern(city.held() === "lantern");        // an ordinary item: only when it's in his hand
+
       this.makeDust();
 
-      // "[E]" prompt
-      this.prompt = this.add.text(0, 0, "E", {
+      // Darkness until the lantern is lit (first night in the lighthouse only).
+      const startDark = dark && this.isLighthouse;
+      this.light = { v: startDark ? 0 : 1 };
+      this.dark = startDark;
+      this.darkness = this.add.rectangle(this.roomW / 2, VIEW_H / 2, this.roomW, VIEW_H, 0x000000)
+        .setDepth(1.5).setAlpha(startDark ? 0.93 : 0);
+      if (this.isLighthouse)
+        this.add.rectangle(558, 75, 28, 42, 0x1a2633).setDepth(1.6).setAlpha(startDark ? 0.5 : 0).setName("window");   // the grey window
+
+      // "[I]" prompt (I: interact)
+      this.prompt = this.add.text(0, 0, this.dark ? "I  light the lantern" : "I", {
         fontFamily: "monospace", fontSize: "8px", color: "#0b0b0b", backgroundColor: "#c9a46a",
         padding: { x: 2, y: 0 },
       }).setOrigin(0.5).setVisible(false).setDepth(10);
 
       // Camera follows him through the room
       const cam = this.cameras.main;
-      cam.setBounds(0, 0, ROOM_W, VIEW_H);
+      cam.setBounds(0, 0, this.roomW, VIEW_H);
       cam.startFollow(this.player, true, 0.08, 0.08);
       cam.setRoundPixels(true);
+      cam.fadeIn(300, 0, 0, 0);
 
       // Controls (false: don't block these keys in the terminal / text boxes)
       this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D,SHIFT", false);
       this.jumping = false;
       this.input.keyboard.on("keydown-SPACE", (event) => {
-        if (ui.isOpen() || this.jumping) return;
+        if (busy() || this.jumping) return;
         event.preventDefault();
         this.jumping = true;
         this.player.play("jump").setOrigin(0.5, FEET.jump);
         this.player.anims.timeScale = 1;
         this.player.once("animationcomplete-jump", () => { this.jumping = false; });
       });
-      this.input.keyboard.on("keydown-E", (event) => {
-        if (ui.isOpen() || this.jumping) return;
+      // 1-9 and F are handled by one window listener (see hotbarKeys below), so each press counts once.
+      // wheel: next / previous slot
+      currentRoom = this;
+      this.input.on("wheel", (ptr, objs, dx, dy) => {
+        if (!this.hotbar || busy()) return;
+        const i = city.sel < 0 ? (dy > 0 ? 0 : SLOTS - 1) : (city.sel + (dy > 0 ? 1 : -1) + SLOTS) % SLOTS;
+        city.sel = -1; city.select(i); this.refreshHotbar(); this.showHeldName();
+      });
+      this.input.keyboard.on("keydown-I", (event) => {          // I: interact
+        if (busy() || this.jumping) return;
+        if (this.dark) {
+          event.preventDefault();
+          if (city.held() !== "lantern") { this.toast("He needs the lantern in his hand. (E: bag)"); return; }
+          this.lightLantern(); return;
+        }
         const near = this.nearestThing();
         if (!near) return;
         event.preventDefault();
+        if (this.things[near].exit) { this.tryExit(this.things[near]); return; }
+        if (this.things[near].platform) {                   // a train gate: the officer checks the ticket
+          const front = !this.people.blocked(near, this.player.x);
+          onGate?.(this.things[near].platform, front, (r) => {
+            if (r === "pass") this.passGate(near);
+            else if (r === "out") { this.people.leaveQueue(); this.lastMove = 0; }
+          });
+          return;
+        }
+        if (this.things[near].gate) {                       // tap the card: the bar lifts for a few seconds
+          this.people.openGate(this.people.gateAt(near), 3000, true);
+          this.people.served(near);
+          this.lastMove = 0;
+          return;
+        }
         this.using = near;
-        onInteract(near);
+        onInteract(near, this.roomKey);
       });
+    }
+
+    // Through a door: fade out, load the next room, arrive at exit.at facing into the room
+    // a door he chose: an officer may be watching (sneak), or the story may say not yet (gate)
+    tryExit(exit) {
+      if (exit.sneak && this.people?.watching(this.player.x)) {
+        onCaught?.(exit, () => {                           // sent back a few steps
+          this.player.x += this.player.x < this.roomW / 2 ? 24 : -24;
+        });
+        return;
+      }
+      if (exit.gate && canExit && !canExit(exit, this.roomKey)) return;
+      this.goTo(exit);
+    }
+
+    goTo(exit) {
+      if (this.leaving || !ROOMS[exit.to]) return;
+      this.leaving = true;
+      const cam = this.cameras.main;
+      cam.fadeOut(300, 0, 0, 0);
+      cam.once("camerafadeoutcomplete", () => {
+        let at = exit.at ?? ROOMS[exit.to].spawn;
+        // arrive a few steps away from any door, walking into the room
+        const target = ROOMS[exit.to], mid = target.width / 2;
+        for (const e of Object.values(target.exits || {}))
+          if (Math.abs(at - e.x) < 34) at = e.x + (e.x < mid ? 40 : -40);
+        onRoomChange?.(exit.to);
+        this.scene.restart({ room: exit.to, x: at, facing: at > ROOMS[exit.to].width / 2 ? -1 : 1 });
+      });
+    }
+
+    // the journey HUD: objective (top left), clock and credit (top right), departures on the screens
+    makeJourneyHud() {
+      const st = { fontFamily: "monospace", fontSize: "8px", color: "#c8d0d6" };
+      this.hudObj = this.add.text(5, 4, "", { ...st, color: "#d9c08a" }).setScrollFactor(0).setDepth(20);
+      this.hudClock = this.add.text(315, 4, "", st).setOrigin(1, 0).setScrollFactor(0).setDepth(20);
+      const sc = this.room.screen;
+      this.screenText = null;                              // the scene object is reused between rooms
+      if (sc) {
+        if (sc.painted) this.add.rectangle(sc.painted.x, sc.painted.y, sc.painted.w, sc.painted.h, sc.painted.color)   // hide the painted fake rows
+          .setOrigin(0, 0).setDepth(1);
+        if (!sc.light && !sc.painted) this.add.rectangle(sc.x - 3, sc.y - 3, sc.w + 6, sc.rows * 8 + 15, 0x0b0d10)
+          .setOrigin(0, 0).setStrokeStyle(1, 0x3a4148).setDepth(1);
+        this.screenText = this.add.text(sc.x, sc.y, "", {
+          fontFamily: "monospace", fontSize: "7px", lineSpacing: 1, color: sc.light ? "#1d2a30" : "#e3b15c",
+        }).setDepth(1.2);
+      }
+      this.hudTimer = 0;
+      this.updateJourneyHud();
+    }
+    updateJourneyHud() {
+      this.hudObj.setText(city.objective(this.roomKey));
+      this.hudClock.setText(`${city.clock()}   \u20a1${city.money}`);
+      if (this.screenText) {
+        const sc = this.room.screen;
+        const rows = city.board(sc.rows).map((tr) => {
+          const st = city.status(tr);
+          if (sc.compact)            // a small painted board: time, place, gate, * while boarding
+            return `${city.fmt(tr.t)} ${tr.dest.toUpperCase().slice(0, 9).padEnd(9)} ${tr.gate}${st === "BOARDING" ? "*" : st === "DEPARTED" ? "-" : " "}`;
+          return `${city.fmt(tr.t)} ${tr.dest.toUpperCase().slice(0, 12).padEnd(12)} G${tr.gate} ${st === "BOARDING" ? "BOARD" : st === "DEPARTED" ? "GONE" : ""}`;
+        });
+        this.screenText.setText((sc.compact ? rows : ["DEPARTURES", ...rows]).join("\n"));
+      }
+    }
+
+    // --- weather: rain, night, a lit window ------------------------------------------------
+    makeWeather() {
+      const r = this.room;
+      this.rain = [];
+      if (r.light) this.glow(r.light.x, r.light.y, 0x9fb3c2, r.light.w / 110, 0.38).setDepth(1.5);   // soft pool of window light
+      const dark = r.dim ?? (r.night ? 0.26 : 0);
+      if (dark) this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05070a, dark).setOrigin(0, 0).setScrollFactor(0).setDepth(6);
+      if (!r.rain) return;
+      for (let i = 0; i < 90; i++) {
+        const d = this.add.rectangle(Math.random() * VIEW_W, Math.random() * VIEW_H, 1, 4 + Math.random() * 3, 0xa8b8c6,
+          0.18 + Math.random() * 0.22).setOrigin(0, 0).setScrollFactor(0).setDepth(7).setAngle(12);
+        d.v = 170 + Math.random() * 90;
+        this.rain.push(d);
+      }
+    }
+    updateWeather(dt) {
+      for (const d of this.rain) {
+        d.y += d.v * dt; d.x -= d.v * 0.2 * dt;
+        if (d.y > VIEW_H) { d.y = -8; d.x = Math.random() * (VIEW_W + 30); }
+      }
+      // out in the rain without the umbrella up: he gets wet
+      if (this.room.rain && !(city.umbrellaOpen && city.has("umbrella"))) city.wet += dt;
+    }
+    // Ines steps out of the dark (a little toward him), or melts back into it
+    showFigure(id, done) {
+      const f = this.figures[id]; if (!f) return done?.();
+      const dir = f.flipX ? 1 : -1;
+      this.tweens.add({ targets: f, alpha: 1, x: f.x + 6 * dir, duration: 900, onComplete: () => done?.() });
+    }
+    hideFigure(id, done) {
+      const f = this.figures[id]; if (!f) return done?.();
+      f.setFlipX(!f.flipX);                               // she turns away
+      const dir = f.flipX ? 1 : -1;
+      this.tweens.add({ targets: f, alpha: 0, x: f.x + 26 * dir, duration: 1600, onComplete: () => done?.() });
+    }
+    // turn Elias to face x
+    faceTo(x) {
+      this.facing = x < this.player.x ? -1 : 1;
+      this.player.anims.stop();
+      this.player.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
+    }
+
+    // --- hotbar ---------------------------------------------------------------------------
+    makeHotbar() {
+      const S = 13, G = 2, x0 = Math.round(VIEW_W / 2 - (SLOTS * S + (SLOTS - 1) * G) / 2), y0 = VIEW_H - S - 3;
+      this.hotbar = [];
+      for (let i = 0; i < SLOTS; i++) {
+        const x = x0 + i * (S + G);
+        const box = this.add.rectangle(x, y0, S, S, 0x0b0d10, 0.72).setOrigin(0, 0).setStrokeStyle(1, 0x3a4148);
+        const icon = this.add.image(x + S / 2, y0 + S / 2, "icon_phone").setVisible(false);
+        const num = this.add.text(x + 1, y0, String(i + 1), { fontFamily: "monospace", fontSize: "5px", color: "#5d6870" });
+        const cnt = this.add.text(x + S - 1, y0 + S, "", { fontFamily: "monospace", fontSize: "6px", color: "#c8d0d6" }).setOrigin(1, 1);
+        for (const o of [box, icon, num, cnt]) o.setScrollFactor(0).setDepth(20);
+        this.hotbar.push({ box, icon, cnt });
+      }
+      // the name of what he's holding, just above the bar (shown on selecting, then fades: like Minecraft)
+      this.hotLabel = this.add.text(VIEW_W / 2, y0 - 2, "", { fontFamily: "monospace", fontSize: "7px", color: "#d9c08a",
+        backgroundColor: "#0b0d10", padding: { x: 3, y: 1 } }).setOrigin(0.5, 1).setScrollFactor(0).setDepth(20).setAlpha(0);
+      // a short note that doesn't stop the game (phone, sips...)
+      this.toastText = this.add.text(VIEW_W / 2, 16, "", { fontFamily: "monospace", fontSize: "7px", color: "#c8d0d6",
+        backgroundColor: "#0b0d10", padding: { x: 4, y: 2 }, align: "center", wordWrap: { width: 230 } })
+        .setOrigin(0.5, 0).setScrollFactor(0).setDepth(21).setAlpha(0);
+      this.refreshHotbar();
+    }
+    refreshHotbar() {
+      if (!this.hotbar) return;
+      this.hotbar.forEach((s, i) => {
+        const id = city.slots[i], sel = i === city.sel;
+        s.box.setStrokeStyle(1, sel ? 0xd9c08a : 0x3a4148).setFillStyle(0x0b0d10, sel ? 0.9 : 0.72);
+        s.icon.setVisible(!!id && city.has(id));
+        if (id && city.has(id)) s.icon.setTexture(`icon_${id}`);
+        const n = id ? city.inv[id] : 0;
+        s.cnt.setText(n > 1 ? String(n) : "");
+      });
+    }
+    showHeldName() {
+      if (!this.hotLabel) return;
+      const id = city.held();
+      this.tweens.killTweensOf(this.hotLabel);
+      if (!id) return this.hotLabel.setAlpha(0);
+      const name = id === "ticket" ? `Ticket: ${city.ticket}` : ITEMS[id].name;
+      const n = city.inv[id];
+      this.hotLabel.setText(n > 1 ? `${name}  ×${n}` : name).setAlpha(1);
+      this.tweens.add({ targets: this.hotLabel, alpha: 0, delay: 1800, duration: 500 });
+    }
+    toast(text, ms = 3500) {
+      if (!this.toastText) return;
+      this.tweens.killTweensOf(this.toastText);
+      this.toastText.setText(text).setAlpha(1);
+      this.tweens.add({ targets: this.toastText, alpha: 0, delay: ms, duration: 600 });
+    }
+
+    // through the gate, onto the platform: he steps into the gate and is gone
+    passGate(name) {
+      this.leaving = true;
+      this.people.served(name);
+      const p = this.player;
+      p.anims.stop(); p.setTexture("back").setFlipX(false).setOrigin(0.5, FEET.stand);
+      this.tweens.add({ targets: p, y: p.y - 5, alpha: 0, duration: 700, onComplete: () => {
+        this.leaving = false; this.goTo({ to: "express", at: ROOMS.express.spawn });
+      } });
+    }
+
+    placeHeld(hx, hy, back, dt, mouth) {
+      const held = city.held();
+      const lit = city.lit > 0;
+      let key = held && held !== "lantern" && `held_${held}`, grip = GRIP[held];
+      if (held === "cigarettes") {
+        if (city.cig === "mouth") key = null;
+        else { key = lit ? "held_cig_lit" : "held_cig"; grip = GRIP.cig; }
+      }
+      if (held === "umbrella" && city.umbrellaOpen) { key = "umbrella_open"; grip = GRIP.umbrella_open; }
+      const f = this.facing < 0;
+      if (key) this.heldImg.setTexture(key).setVisible(true).setFlipX(f).setOrigin(f ? 1 - grip[0] : grip[0], grip[1])
+        .setPosition(hx, hy).setDepth(back ? 2 : 4);
+      else this.heldImg.setVisible(false);
+
+      // the torch: a cold white cone from the lens, the way he's facing
+      this.beam.clear();
+      if (held === "torch" && city.torchOn && !back) {
+        const lx = hx + 4 * this.facing, ly = hy, L = 110, f2 = this.facing;
+        const cone = (len, half, a) => {
+          this.beam.fillStyle(0xdfe9ff, a);
+          this.beam.fillTriangle(lx, ly - 1, lx + len * f2, ly - half - 4, lx + len * f2, ly + half + 2);
+        };
+        for (let k = 0; k < 7; k++) cone(L * (1 - 0.09 * k), 26 * (1 - 0.13 * k), 0.032);   // soft: many faint layers
+        this.beam.fillStyle(0xf4f8ff, 0.5).fillRect(lx - 1, ly - 1, 2, 2);   // the lens
+      }
+
+      // between his lips: filter at the mouth, the glowing tip out in front
+      const inMouth = lit && city.cig === "mouth" && !back;
+      this.mouthImg.setVisible(inMouth);
+      if (inMouth) this.mouthImg.setFlipX(f).setOrigin(f ? 1 : 0, 0.5).setPosition(mouth[0], mouth[1]);
+
+      // a thin thread of smoke from the lit end
+      let tip = null;
+      if (inMouth) tip = [mouth[0] + 4 * this.facing, mouth[1]];
+      else if (lit && key === "held_cig_lit") tip = [hx + 3 * this.facing, hy];
+      if (tip && (this.smoke -= dt) <= 0) {
+        this.smoke = 0.28;
+        const puff = this.add.rectangle(tip[0], tip[1] - 1, 2, 1, 0xd4d9dd, 0.85).setDepth(4);
+        this.tweens.add({ targets: puff, y: tip[1] - 16 - Math.random() * 8, x: tip[0] + (Math.random() * 6 - 3), alpha: 0,
+                          scaleX: 1.5, scaleY: 2, duration: 1600, onComplete: () => puff.destroy() });
+      }
+    }
+
+    showLantern(on) {
+      this.lantern.setVisible(on); this.lanternLight.setVisible(on); this.lanternCore.setVisible(on);
+    }
+
+    lightLantern() {
+      this.dark = false;
+      this.prompt.setVisible(false).setText("I");
+      const win = this.children.getByName("window");
+      this.tweens.add({ targets: this.light, v: 1, duration: 1400, ease: "Sine.easeOut" });
+      this.tweens.add({ targets: [this.darkness, win], alpha: 0, duration: 1800, ease: "Sine.easeOut",
+        onComplete: () => onLit?.() });
     }
 
     // A soft round light texture, tinted per light
@@ -225,18 +610,32 @@ export function startGame({ ui, onInteract, activity = { last: 0 } }) {
     makeDust() {
       this.dust = [];
       for (let i = 0; i < 40; i++) {
-        const d = this.add.rectangle(Math.random() * ROOM_W, Math.random() * FLOOR, 1, 1, 0xd9c8a8)
+        const d = this.add.rectangle(Math.random() * this.roomW, Math.random() * FLOOR, 1, 1, 0xd9c8a8)
           .setAlpha(0.08 + Math.random() * 0.15).setDepth(6);
         d.vx = (Math.random() - 0.5) * 3; d.vy = 1 + Math.random() * 3;
         this.dust.push(d);
       }
     }
 
+    // back view (north-east), mirrored when the thing is to his left
+    faceThing(name) {
+      const p = this.player, t = this.things[name];
+      const left = t && t.x < p.x - 2;
+      if (p.texture.key !== "back" || p.anims.isPlaying || p.flipX !== left) {
+        p.anims.stop();
+        p.setTexture("back").setFlipX(left).setOrigin(0.5, FEET.back);
+      }
+    }
+
     nearestThing() {
+      if (this.dark) return null;
       let best = null, bestDist = 26;
+      this.queueNear = false;
       for (const [name, t] of Object.entries(this.things)) {
         const d = Math.abs(this.player.x - t.x);
-        if (d < bestDist) { best = name; bestDist = d; }
+        if (d >= bestDist) continue;
+        if (this.people?.blocked(name, this.player.x)) { this.queueNear = true; continue; }   // someone's ahead of him
+        best = name; bestDist = d;
       }
       return best;
     }
@@ -247,8 +646,23 @@ export function startGame({ ui, onInteract, activity = { last: 0 } }) {
       // dust drifting down through the light
       for (const d of this.dust) {
         d.x += d.vx * dt; d.y += d.vy * dt;
-        if (d.y > FLOOR) { d.y = 0; d.x = Math.random() * ROOM_W; }
+        if (d.y > FLOOR) { d.y = 0; d.x = Math.random() * this.roomW; }
       }
+      if (this.isLighthouse) this.updateLighthouse(time);
+      if (this.room.journey) {                             // the clock runs while he's free to move
+        if (!busy()) city.tick(dt);
+        if ((this.hudTimer -= dt) <= 0) { this.hudTimer = 0.25; this.updateJourneyHud(); }
+      }
+      this.people?.update(time, dt);
+      if ((this.barTimer = (this.barTimer ?? 0) - dt) <= 0) { this.barTimer = 0.25; this.refreshHotbar(); }
+      this.updateWeather(dt);
+      if (this.leaving) return;
+      if (!busy()) for (const t of this.room.triggers || [])  // walked past a point: something happens (once a visit)
+        if (!this.fired.has(t.id) && Math.abs(this.player.x - t.x) < 8) { this.fired.add(t.id); onTrigger?.(t.id, this); }                            // stepping through a door or gate: hands off
+      this.updateCommon(time, dt, p);
+    }
+
+    updateLighthouse(time) {
       // the graph screen scrolls; the dead screen hisses with static
       if (!this.nextGraph || time > this.nextGraph) {
         this.nextGraph = time + 160;
@@ -273,60 +687,134 @@ export function startGame({ ui, onInteract, activity = { last: 0 } }) {
       // the old monitor flickers a little
       this.monitorGlow.setAlpha(0.11 + Math.sin(time / 90) * 0.01 + (Math.random() < 0.02 ? 0.03 : 0));
       // the tower's disk LED flickers while Linux is busy
-      const busy = performance.now() - activity.last < 150;
-      this.diskLed.setAlpha(busy ? (Math.random() < 0.6 ? 1 : 0.3) : 0.15);
+      const diskBusy = performance.now() - activity.last < 150;
+      this.diskLed.setAlpha(diskBusy ? (Math.random() < 0.6 ? 1 : 0.3) : 0.15);
+    }
 
+    updateCommon(time, dt, p) {
+      if (this.hotbar) {                                   // holding something: one hand out of his pocket
+        if (city.lit > 0) {
+          city.lit = Math.max(0, city.lit - dt);
+          if (city.lit === 0) { city.cig = "hand"; this.refreshHotbar(); }   // burnt out: the next one is back in his hand
+        }
+        let held = city.held();
+        if (held === "cigarettes" && city.cig === "mouth") held = null;       // it's in his mouth: hands back in his pockets
+        const down = held && (ARM_DOWN.has(held) || held === "lantern") && !(held === "umbrella" && city.umbrellaOpen);
+        this.standKey = !held ? "stand_city" : down ? "stand" : "stand_hold";
+        this.walkKey = !held ? "walk_city" : down ? "walk" : "walk_hold";
+        // umbrella up and not the thing in his near hand: his far arm comes forward and holds it
+        this.umbFar = city.umbrellaOpen && city.has("umbrella") && city.held() !== "umbrella" && held !== "lantern";
+        if (this.umbFar) { this.standKey += "_umb"; this.walkKey += "_umb"; }
+      }
       let moving = 0, hurry = false;
-      if (ui.isOpen()) {
+      if (busy()) {
         this.input.keyboard.resetKeys();
         this.prompt.setVisible(false);
-        // at the desk he turns his back to us while using the terminal
-        if (this.using === "desk") p.anims.stop(), p.setTexture("back").setFlipX(false).setOrigin(0.5, FEET.back);
+        // while using something he keeps his back to us, facing it
+        if (this.using) this.faceThing(this.using);
       } else {
+        if (this.using) { this.people?.served(this.using); this.lastMove = 0; }   // done at the kiosk: out of the queue
         this.using = null;
         const k = this.keys;
         moving = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
         hurry = k.SHIFT.isDown;                           // hold Shift to run (a faster walk)
+        let stopAt = null;
+        const pp = this.people;
+        if (pp?.queued) {
+          // in the queue: no pushing in. Walking away leaves the queue; otherwise he shuffles up with it
+          const q = pp.queueTarget();
+          if (moving === -q.toward) pp.leaveQueue();
+          else {
+            moving = Math.abs(q.x - p.x) > 0.5 ? Math.sign(q.x - p.x) : 0;
+            hurry = false; stopAt = q.x;
+            if (!moving) this.facing = q.toward;
+          }
+        }
         if (moving) {
           this.facing = moving;
-          p.x = Phaser.Math.Clamp(p.x + moving * (hurry ? 80 : 42) * dt, 24, ROOM_W - 70);
+          const oldX = p.x;
+          let nx = p.x + moving * (hurry ? 80 : 42) * dt;
+          if (stopAt !== null) nx = moving > 0 ? Math.min(nx, stopAt) : Math.max(nx, stopAt);
+          if (pp) nx = pp.clampGates(oldX, nx);
+          p.x = Phaser.Math.Clamp(nx, 16, this.roomW - (this.isLighthouse ? 70 : 16));
           p.setFlipX(moving < 0);
+          this.lastMove = moving;
+        } else pp?.maybeJoin(p.x, this.lastMove);         // walked up to the line and stopped: he's in it
+
+        // an officer steps in: "Card."
+        const off = pp && !this.jumping && pp.checker(p.x);
+        if (off && onCheck) {
+          pp.faceTo(off, p.x);
+          this.facing = off.x < p.x ? -1 : 1;
+          p.anims.stop(); p.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
+          pp.checked.add(off);
+          onCheck(() => pp.release(off), this.roomKey);
+          return;
         }
         if (this.jumping) {
           // the jump animation plays out; he can still drift left/right
         } else if (moving) {
-          if (p.anims.currentAnim?.key !== "walk" || !p.anims.isPlaying) p.play("walk").setOrigin(0.5, FEET.walk);
+          if (p.anims.currentAnim?.key !== this.walkKey || !p.anims.isPlaying) p.play(this.walkKey).setOrigin(0.5, FEET.walk);
           p.anims.timeScale = hurry ? 1.9 : 1;            // walk cycle plays faster so his feet keep up
-        } else if (p.texture.key !== "stand") {
-          p.anims.stop();
-          p.setTexture("stand").setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
         }
         const near = this.nearestThing();
-        this.prompt.setVisible(!!near);
-        if (near) this.prompt.setPosition(Math.round(p.x), FLOOR - 66);   // just above his head
+        if (!moving && !this.jumping) {
+          // standing next to something he can use (I): he turns to face it, back to us
+          if (near) this.faceThing(near);
+          else if (p.texture.key !== this.standKey || p.anims.isPlaying) {
+            p.anims.stop();
+            p.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
+          }
+        }
+        const queueHint = !near && this.queueNear && !pp?.queued;   // the kiosk/gate is taken: join the line
+        this.prompt.setVisible(!!near || this.dark || queueHint);
+        if (near && !this.dark) this.prompt.setText(this.things[near].exit || this.room.journey ? `I  ${this.things[near].label}` : "I");
+        if (queueHint) this.prompt.setText("Queue");
+        if (near || this.dark || queueHint) this.prompt.setPosition(Math.round(p.x), FLOOR - 71);   // just above his head
       }
 
       // lantern hangs from his hand: find the hand in the current frame
-      const atDesk = ui.isOpen() && this.using === "desk";
+      const atDesk = p.texture.key === "back";              // back to us: the lantern hangs in front of him, out of sight
       const lift = this.jumping ? JUMP_LIFT[(p.anims.currentFrame?.index ?? 1) - 1] || 0 : 0;
       p.y = FLOOR + 1 - lift;
       let hand, feetRow;
       if (atDesk) { hand = HANDS.back; feetRow = FEET.back * 84; }
-      else if (!this.jumping && p.anims.isPlaying && p.anims.currentAnim?.key === "walk") {
-        hand = HANDS.walk[(p.anims.currentFrame?.index ?? 1) - 1]; feetRow = FEET.walk * 84;
-      } else { hand = HANDS.stand; feetRow = FEET.stand * 84; }
-      const dir = atDesk ? 1 : this.facing;
-      const tx = p.x + (hand[0] - SPRITE_CX) * dir;
-      const ty = p.y + hand[1] - feetRow - 1;               // ring overlaps the bottom of the hand: he grips it
+      else if (!this.jumping && p.anims.isPlaying && p.anims.currentAnim?.key === this.walkKey) {
+        hand = this.walkKey.startsWith("walk_hold") ? HANDS.hold : HANDS.walk[(p.anims.currentFrame?.index ?? 1) - 1]; feetRow = FEET.walk * 84;
+      } else { hand = this.standKey.startsWith("stand_hold") ? HANDS.hold : HANDS.stand; feetRow = FEET.stand * 84; }
+      const dir = atDesk ? (p.flipX ? -1 : 1) : this.facing;
+      let tx = p.x + (hand[0] - SPRITE_CX) * dir;
+      let ty = p.y + hand[1] - feetRow - 1;                 // ring overlaps the bottom of the hand: he grips it
+      // the lantern is an ordinary item: it hangs from his near hand only while it's the one he holds
+      const lanternOut = city.held() === "lantern";
+      this.showLantern(lanternOut);
+      const nearHand = [tx, ty];
       // a little lag, like a weight swinging on a handle
       const k = Math.min(1, dt * 20);
       this.lx = this.lx === undefined ? tx : this.lx + (tx - this.lx) * k;
       this.ly = this.ly === undefined ? ty : this.ly + (ty - this.ly) * k;
       const lx = Math.round(this.lx), ly = Math.round(this.ly);
-      this.lantern.setPosition(lx, ly).setDepth(atDesk ? 2 : 4);
+      const lv = this.light.v;
+      this.lantern.setPosition(lx, ly).setDepth(atDesk ? 2 : 4).setAlpha(0.35 + 0.65 * lv);
+      if (this.hotbar) {
+        const walking = !this.jumping && p.anims.isPlaying && p.anims.currentAnim?.key === this.walkKey;
+        // umbrella up, near hand busy: his far hand holds it up in front of him (the _umb frames draw that arm)
+        const other = !!this.umbFar && !atDesk && !lanternOut;
+        this.umbImg.setVisible(other);
+        if (other) {
+          const far = walking ? HANDS.farWalk : HANDS.far;
+          this.umbImg.setFlipX(this.facing < 0).setOrigin(this.facing < 0 ? 1 - 19 / 27 : 19 / 27, 1)
+            .setPosition(Math.round(p.x + (far[0] - SPRITE_CX) * this.facing), Math.round(p.y + far[1] - feetRow + 1));
+        }
+        const m = walking ? MOUTH.walk : MOUTH.stand;
+        const mouth = [Math.round(p.x + (m[0] - SPRITE_CX) * this.facing), Math.round(p.y + m[1] - feetRow)];
+        this.placeHeld(Math.round(nearHand[0]), Math.round(nearHand[1]), atDesk, dt, mouth);
+      }
       const flicker = 0.24 + Math.sin(time / 70) * 0.015 + Math.sin(time / 23) * 0.01;
-      this.lanternLight.setPosition(lx, ly + 5).setAlpha(flicker);   // all light strengths: see the glow(...) calls in create()
-      this.lanternCore.setPosition(lx, ly + 5);
+      this.lanternLight.setPosition(lx, ly + 5).setAlpha(flicker * lv);   // all light strengths: see the glow(...) calls in create()
+      this.lanternCore.setPosition(lx, ly + 5).setAlpha(0.30 * lv);
+      const t = Math.round(0x40 + (0xa8 - 0x40) * lv);                      // the keeper is a dark shape until the light comes up
+      p.setTint((t << 16) | (t << 8) | t);
     }
   }
 
@@ -338,6 +826,6 @@ export function startGame({ ui, onInteract, activity = { last: 0 } }) {
     pixelArt: true,
     backgroundColor: "#07080b",
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: Lighthouse,
+    scene: Room,
   });
 }

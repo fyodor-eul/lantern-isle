@@ -1,4 +1,6 @@
 // The two HTML overlays: the terminal panel and the dialogue box.
+import { faceFor } from "./portraits.js";
+
 export function createUI(term) {
   const $ = (id) => document.getElementById(id);
   const panel = $("terminal-panel"), dialog = $("dialog");
@@ -24,6 +26,10 @@ export function createUI(term) {
     mode = "dialog";
     current = { onSubmit, onHint };
     who.textContent = name;
+    const face = faceFor(name);
+    $("dialog-face").style.display = face ? "" : "none";
+    if (face) $("dialog-face").src = face;
+    dialog.classList.toggle("with-face", !!face);
     text.textContent = message;
     hint.textContent = "";
     status.textContent = "";

@@ -1,7 +1,7 @@
 html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden;
   font-family: monospace; color: #cfe8d5; }
 #game { position: fixed; inset: 0; }
-#help { position: fixed; left: 12px; bottom: 8px; color: #5a6b60; font-size: 12px; }
+#help { position: fixed; left: 12px; bottom: 8px; color: #5a6b60; font-size: 11px; text-align: left; line-height: 1.5; }
 .hidden { visibility: hidden; pointer-events: none; }
 
 /* ---- the terminal, shown as an old CRT monitor ---- */
@@ -98,7 +98,8 @@ button:focus { outline: 1px dashed #cfe8d5; }
    Same size and position as before; only the look changes. */
 #dialog { border: none; color: #33261a; padding: 18px 26px 16px;
   font-family: "Special Elite", monospace; font-size: 15px;
-  filter: drop-shadow(0 8px 14px rgba(0,0,0,0.7));
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,0.7)); }
+#dialog, #prologue .pcard {
   /* rough, torn edges on all four sides */
   clip-path: polygon(0.6% 6%, 5% 1.5%, 11% 4%, 18% 0.8%, 26% 3.5%, 34% 1%, 42% 4%, 50% 0.5%,
     58% 3%, 66% 0.8%, 74% 4%, 82% 1.2%, 90% 3.6%, 96% 0.6%, 99.4% 5%,
@@ -128,3 +129,170 @@ button:focus { outline: 1px dashed #cfe8d5; }
   font-family: "Special Elite", monospace; font-size: 14px; }
 #dialog button:hover { color: #2e2216; }
 #dialog button:focus { outline: none; color: #2e2216; border-bottom-style: solid; }
+
+/* ================= prologue: story cards over the location art ================= */
+#prologue { position: fixed; inset: 0; z-index: 50; background: #000; transition: opacity 1.4s; }
+#prologue.out { opacity: 0; pointer-events: none; }
+#prologue .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  image-rendering: pixelated; opacity: 0; transition: opacity 0.9s; }
+#prologue .bg.on { opacity: 1; }
+
+#prologue .title { position: absolute; left: 68%; top: 22%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 1.6s; }
+#prologue .title.show { opacity: 1; }
+#prologue .title h1 { margin: 0; font: 400 clamp(24px, 3.6vw, 52px) "Special Elite", monospace; white-space: nowrap;
+  letter-spacing: 0.35em; color: #d6dde0; text-shadow: 0 0 18px rgba(150,180,200,0.35), 0 2px 6px #000; }
+#prologue .title p { margin: 14px 0 0; font: 16px "Special Elite", monospace; letter-spacing: 0.3em;
+  color: #9fb0b8; animation: blink 2.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.2; } }
+
+#prologue .pcard { position: absolute; left: 50%; bottom: 7vh; width: min(720px, 90vw); box-sizing: border-box;
+  transform: translateX(-50%); padding: 20px 30px 18px; opacity: 0; transition: opacity 0.5s;
+  font: 17px/1.6 "Special Elite", monospace; color: #2e2216;
+  filter: drop-shadow(0 8px 14px rgba(0,0,0,0.75)); }
+#prologue .pcard.show { opacity: 1; }
+#prologue .pcard .ln + .ln { margin-top: 8px; }
+#prologue .pcard .narr { font-style: italic; color: #4a3826; }
+#prologue .pcard .who { display: block; font: 24px/1.1 "Caveat", cursive; color: #5a3a22; }
+
+#prologue .letter { position: absolute; left: 50%; top: 50%; width: min(560px, 88vw); max-height: 86vh; overflow: hidden;
+  box-sizing: border-box; transform: translate(-50%, -50%) rotate(-1.2deg); white-space: pre-wrap;
+  font-size: 22px; line-height: 1.22; opacity: 0; transition: opacity 0.6s;
+  filter: drop-shadow(0 10px 18px rgba(0,0,0,0.7)); }
+#prologue .letter.show { opacity: 1; }
+
+#prologue .keys { position: absolute; right: 18px; bottom: 10px; font: 12px monospace; color: #5d6a70; }
+
+/* ================= character faces in dialogue ================= */
+.face, #dialog-face { width: 72px; height: 72px; flex: none; image-rendering: pixelated;
+  background: radial-gradient(circle at 50% 40%, #2a2a2c, #0b0b0c 75%);
+  border: 2px solid #4a3422; box-shadow: 0 1px 0 rgba(255,255,255,0.25), inset 0 0 8px #000; }
+#prologue .pcard .speak { display: flex; gap: 14px; align-items: flex-start; }
+#prologue .pcard .speak .who { margin-top: -2px; }
+#dialog-face { position: absolute; left: 22px; top: 18px; }
+#dialog.with-face { padding-left: 112px; min-height: 92px; }
+
+/* ================= journey panels: ticket counter, kiosk, departures, inventory =================
+   minimal terminal look: dark, monospace, one thin border, the selected row inverted */
+#cpanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40;
+  min-width: 440px; max-width: 92vw; background: #0d1013; border: 1px solid #3a4148; color: #c8d0d6;
+  font: 14px/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; padding: 10px 0 8px; }
+#cpanel .ct { display: flex; justify-content: space-between; padding: 0 14px 8px; margin-bottom: 4px;
+  border-bottom: 1px solid #262c32; color: #8fa1ad; letter-spacing: 0.08em; }
+#cpanel .cr { display: flex; justify-content: space-between; gap: 24px; padding: 0 14px; white-space: pre; }
+#cpanel .cr.sel { background: #c8d0d6; color: #0d1013; }
+#cpanel .cr.dim { color: #5d6870; }
+#cpanel .cr.sel.dim { background: #5d6870; color: #0d1013; }
+#cpanel .cf { padding: 8px 14px 0; margin-top: 6px; border-top: 1px solid #262c32; color: #9fb0bb; min-height: 1.6em; white-space: pre-wrap; }
+#cpanel .ck { padding: 6px 14px 0; color: #5d6870; font-size: 12px; }
+
+/* ================= The Brightline Times (newspaper) =================
+   old-press look: yellowed sheet, blackletter masthead between double rules, dense justified columns,
+   sepia halftone photo. Ink is a warm brown-black, never pure black. */
+#newspaper { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 6, 8, 0.72); transition: opacity 0.25s; }
+#newspaper.out { opacity: 0; }
+/* the wrap carries the tilt and the shadow (a drop-shadow follows the torn outline) */
+#newspaper .np-wrap { transform: rotate(-1.6deg); filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.7)); }
+#newspaper .np-wrap.turn { animation: np-turn 0.28s ease-out; }
+@keyframes np-turn { from { opacity: 0; transform: rotate(-1.6deg) translateX(18px); } to { opacity: 1; transform: rotate(-1.6deg); } }
+#newspaper .np-sheet {
+  position: relative; width: min(880px, 94vw); max-height: 92vh; overflow: hidden; box-sizing: border-box; padding: 26px 34px 18px;
+  font-family: "IM Fell English", Georgia, serif; font-size: 13px; line-height: 1.32;
+  background-color: #d4c393;                       /* old newsprint, gone yellow-brown */
+  box-shadow: inset 0 0 80px rgba(96, 62, 22, 0.55), inset 0 0 14px rgba(80, 50, 16, 0.5);
+}
+/* fold creases: one down the middle, one across (light ridge + dark valley) */
+#newspaper .np-sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 7px), rgba(255, 246, 220, 0.0) calc(50% - 3px), rgba(70, 44, 14, 0.30) 50%, rgba(70, 44, 14, 0.10) calc(50% + 3px), transparent calc(50% + 9px)),
+    linear-gradient(0deg, transparent calc(47% - 6px), rgba(70, 44, 14, 0.24) 47%, rgba(70, 44, 14, 0.08) calc(47% + 3px), transparent calc(47% + 8px)),
+    linear-gradient(90deg, transparent 49.6%, rgba(255, 248, 225, 0.35) 49.8%, transparent 50.2%); }
+/* worn print: faded brown-black ink, a little bleed, slightly uneven */
+#newspaper .np-ink { color: #32241a; filter: url(#np-rough); opacity: 0.9;
+  text-shadow: 0 0 0.7px rgba(50, 36, 26, 0.75), 0.3px 0.2px 0 rgba(50, 36, 26, 0.25); }
+
+#newspaper .np-mast { display: grid; grid-template-columns: 110px 1fr 110px; align-items: center; gap: 12px;
+  border-top: 4px double #2b2116; border-bottom: 1px solid #2b2116; padding: 6px 0 2px; }
+#newspaper .np-mast h1 { margin: 0; text-align: center; font-family: "UnifrakturMaguntia", "IM Fell English", serif;
+  font-weight: 400; font-size: 58px; line-height: 1; letter-spacing: 0.5px; color: #24190f;
+  text-shadow: 0 0 1px rgba(36, 25, 15, 0.6); }
+#newspaper .np-ear { border: 1px solid #2b2116; outline: 1px solid #2b2116; outline-offset: 2px; padding: 4px 6px;
+  font-family: "IM Fell English SC", serif; font-size: 11px; text-align: center; line-height: 1.2; }
+#newspaper .np-dateline { display: flex; justify-content: space-between; border-bottom: 4px double #2b2116;
+  padding: 3px 2px; font-family: "IM Fell English SC", serif; font-size: 12px; letter-spacing: 1px; }
+#newspaper .np-kicker { text-align: center; font-style: italic; font-size: 12px; margin-top: 8px; }
+#newspaper .np-head { margin: 2px 0 2px; text-align: center; font-family: "IM Fell English SC", serif; font-weight: 400;
+  font-size: 40px; line-height: 1.02; letter-spacing: 0.5px; color: #1f150c; }
+#newspaper .np-deck { text-align: center; font-style: italic; font-size: 16px; padding-bottom: 8px;
+  border-bottom: 1px solid #2b2116; margin-bottom: 10px; }
+
+#newspaper .np-body { display: grid; grid-template-columns: 1fr; gap: 16px; }
+#newspaper .np-body.has-photo { grid-template-columns: 300px 1fr; }
+#newspaper .np-lead { column-count: 2; column-gap: 18px; column-rule: 1px solid rgba(43, 33, 22, 0.55); text-align: justify; hyphens: auto; }
+#newspaper .np-body:not(.has-photo) .np-lead { column-count: 3; }
+#newspaper .np-lead p { margin: 0 0 6px; }
+#newspaper .np-lead p:first-child::first-letter { float: left; font-family: "UnifrakturMaguntia", serif; font-size: 44px;
+  line-height: 0.85; padding: 3px 5px 0 0; color: #1f150c; }
+
+#newspaper .np-photo { margin: 0; }
+#newspaper .np-img { height: 190px; border: 1px solid #2b2116; outline: 3px double #2b2116; outline-offset: 3px;
+  /* placeholder: a sepia halftone wash until a photo is dropped in */
+  background: radial-gradient(circle, rgba(40, 28, 16, 0.55) 0.9px, transparent 1.2px) 0 0 / 4px 4px,
+              linear-gradient(160deg, #b9a477 0%, #8d7650 55%, #5f4d32 100%);
+  overflow: hidden; }
+#newspaper .np-img img { width: 100%; height: 100%; object-fit: cover; display: block;
+  filter: grayscale(1) sepia(0.9) contrast(0.95) brightness(0.98) blur(0.3px); mix-blend-mode: multiply; opacity: 0.85; }
+#newspaper .np-photo figcaption { margin-top: 8px; font-style: italic; font-size: 11.5px; text-align: center; }
+
+#newspaper .np-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0;
+  margin-top: 10px; border-top: 4px double #2b2116; padding-top: 8px; }
+#newspaper .np-cols > * { padding: 0 12px; border-left: 1px solid rgba(43, 33, 22, 0.55); text-align: justify; }
+#newspaper .np-cols > *:first-child { border-left: none; padding-left: 0; }
+#newspaper .np-cols h3 { margin: 0 0 4px; font-family: "IM Fell English SC", serif; font-weight: 400; font-size: 15px;
+  line-height: 1.1; text-align: center; border-bottom: 1px solid #2b2116; padding-bottom: 3px; }
+#newspaper .np-cols p { margin: 0; }
+#newspaper .np-notices { border: 1px solid #2b2116 !important; outline: 1px solid #2b2116; outline-offset: 2px;
+  padding: 6px 10px !important; margin-left: 8px; }
+#newspaper .np-notices h4 { margin: 0 0 4px; text-align: center; font-family: "UnifrakturMaguntia", serif; font-weight: 400; font-size: 18px; }
+#newspaper .np-notices p { margin: 0 0 4px; font-size: 12px; text-align: left; }
+#newspaper .np-redact { background: #1d150d; color: transparent; letter-spacing: -1px; }
+#newspaper .np-foot { display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 10px; padding-top: 4px;
+  border-top: 1px solid rgba(43, 33, 22, 0.5); font-style: italic; font-size: 11px; color: #5a4630; }
+#newspaper .np-foot > :last-child { text-align: right; }
+
+/* ================= Ines's notebook: lined page, her handwriting ================= */
+#notebook { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 8, 0.72); }
+#notebook .nb-page { position: relative; width: min(440px, 90vw); min-height: 360px; box-sizing: border-box; padding: 34px 30px 16px 58px;
+  transform: rotate(1.2deg); color: #23304a; font: 24px/32px "Caveat", cursive;
+  background:
+    linear-gradient(90deg, transparent 44px, rgba(170, 70, 60, 0.45) 44px, rgba(170, 70, 60, 0.45) 46px, transparent 46px),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(70, 100, 140, 0.28) 31px 32px),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(110, 80, 40, 0.30) 100%),
+    #e6dcc4;
+  background-position: 0 0, 0 26px, 0 0, 0 0;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65); }
+#notebook .nb-page p { margin: 0 0 0; }
+#notebook .nb-page p:first-child { font-size: 26px; }
+#notebook .nb-torn { margin-top: 18px; font: italic 13px/1.4 "IM Fell English", Georgia, serif; color: #7a6a52; text-align: center; }
+#notebook .nb-page.torn::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 8px;
+  background: linear-gradient(135deg, #e6dcc4 33%, transparent 33%) 0 0 / 9px 8px, linear-gradient(225deg, #e6dcc4 33%, transparent 33%) 0 0 / 9px 8px; }
+#notebook .nb-foot { display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 14px; font: italic 12px "IM Fell English", Georgia, serif; color: #7a6a52; }
+#notebook .nb-foot > :last-child { text-align: right; }
+
+/* ================= the bag (I): hotbar strip + a grid of everything he owns ================= */
+#cpanel.bag { width: 560px; }
+#cpanel .bag-bar { display: flex; gap: 4px; padding: 6px 14px 10px; border-bottom: 1px solid #262c32; }
+#cpanel .bag-slot { position: relative; width: 40px; height: 40px; border: 1px solid #3a4148; background: #0b0d10;
+  display: flex; align-items: center; justify-content: center; }
+#cpanel .bag-slot.held { border-color: #d9c08a; }
+#cpanel .bag-slot b { position: absolute; left: 3px; top: 0; font-size: 10px; font-weight: 400; color: #5d6870; }
+#cpanel .bag-slot img, #cpanel .bag-cell img { width: 27px; height: 27px; image-rendering: pixelated; }
+#cpanel .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 14px 4px; min-height: 90px; }
+#cpanel .bag-cell { position: relative; height: 74px; border: 1px solid #262c32; background: #101317;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+#cpanel .bag-cell.sel { border-color: #c8d0d6; background: #1a1f24; }
+#cpanel .bag-name { font-size: 11px; line-height: 1.2; text-align: center; padding: 0 3px; color: #9fb0bb; }
+#cpanel .bag-cell.sel .bag-name { color: #e3e8ec; }
+#cpanel .bag-n { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #c8d0d6; }
+#cpanel .bag-k { position: absolute; left: 4px; top: 1px; font-size: 10px; color: #d9c08a; }
+#cpanel .bag-empty { grid-column: 1 / -1; color: #5d6870; padding: 20px 0; text-align: center; }
