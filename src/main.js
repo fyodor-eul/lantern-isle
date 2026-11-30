@@ -1,18 +1,170 @@
 import "@fontsource/caveat/500.css";
 import "@fontsource/special-elite/400.css";
 import "./style.css";
+import { setupTouch, MOBILE } from "./touch.js";
 import { startLinux } from "./linux.js";
 import { createChecker } from "./checker.js";
 import { createUI } from "./ui.js";
 import { startGame } from "./game.js";
 import { playPrologue } from "./prologue.js";
-import { city, TOWN, ITEMS, openCounter, openShop, openBoard, openInventory, panelOpen } from "./city.js";
+import { city, TOWN, ITEMS, openCounter, openShop, openBoard, openInventory, openPhone, openOrders, panelOpen, closePanel, mountBagDock } from "./city.js";
 import { openNewspaper, openNotebook, paperOpen } from "./newspaper.js";
+import { workOrders, fieldNotes, openFieldNotes, fieldNotesOpen } from "./records.js";
+import { setupDrawer, drawerOpen, showTab } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
 
 const { emulator, term, activity } = startLinux();
 const checker = createChecker(emulator);
 const ui = createUI(term);
+setupTouch({ term, emulator, ui });            // phones: controls under the picture (does nothing on desktop)
+// laptops: the side panel (left) and the bottom panel are always open; the bottom panel shows Inventory or, while
+// Mabel's terminal is open, Terminal
+const layout = { tab: "inventory" };
+const saveLayout = () => {};
+// the side drawer (drawer.js): his phone's work orders and his field notes; the game keeps running behind it
+setupDrawer({
+  getState: () => recState(),
+  read: (ids) => { city.read = ids; saveCity(); },
+  hide: () => { try { return inPrologue || paperOpen(); } catch { return true; } },   // (before the game has started: hidden)
+  // laptops: a shop / the ticket counter / the board / a phone message opens as a third tab in the side panel
+  shopLabel: () => {
+    const p = !MOBILE && document.getElementById("cpanel");
+    if (!p || p.classList.contains("bag")) return null;
+    const t = p.querySelector(".ct span")?.textContent || "";
+    return /TICKETS/.test(t) ? "Tickets" : /KIOSK/.test(t) ? "Kiosk" : /DEPARTURES/.test(t) ? "Board" : /BRIGHTLINE/.test(t) ? "Message" : "Shop";
+  },
+  endShop: () => closePanel(),
+  extraTab: () => (drillReport.active() ? { id: "report", label: "Report", el: drillReport.el } : null),
+});
+// laptops: docked like VS Code (style.css). The right sidebar is the Orders | Notes drawer; the bottom panel has two
+// tabs, Inventory and Terminal. Whatever is open takes its own space and the game area shrinks to fit.
+// Phones have their own layout (touch.js).
+let bagDock = null;
+// E: phones open the bag; laptops open the bottom panel on INVENTORY and give it the keyboard
+const openBag = () => {
+  if (MOBILE) return openInventory(() => { saveCity(); room().refreshHotbar(); room().showHeldName(); });
+  layout.tab = "inventory"; bagDock?.focus(true);
+};
+{
+  const tpanel = document.getElementById("terminal-panel");
+  const bp = document.createElement("div");
+  bp.id = "bpanel";
+  bp.innerHTML = `<button data-bp="inventory">INVENTORY</button><button data-bp="terminal">TERMINAL</button>` +
+    `<span class="bp-sp"></span><span class="bp-meta"></span>`;
+  document.body.appendChild(bp);
+  const place = document.createElement("div");
+  place.id = "tplace"; place.textContent = "Mabel's terminal: at the desk in the lighthouse (I).";
+  if (!MOBILE) { document.body.appendChild(place); bagDock = mountBagDock(() => { saveCity(); try { room().refreshHotbar(); room().showHeldName(); } catch { /* not started */ } }); }
+  const termOpen = () => !tpanel.classList.contains("hidden");
+  bp.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    e.preventDefault();
+    if (b.dataset.bp === "inventory") { if (termOpen()) ui.close(); layout.tab = "inventory"; }
+    if (b.dataset.bp === "terminal") { layout.tab = "terminal"; bagDock?.focus(false); }
+  });
+  let was = "", wasTerm = false;
+  const dock = () => {
+    if (MOBILE) return;
+    const t = termOpen();
+    if (t && !wasTerm) { layout.tab = "terminal"; bagDock?.focus(false); }                         // sat down at the desk
+    if (!t) layout.tab = "inventory";                                                              // the Terminal tab only while it's open
+    wasTerm = t;
+    const bottom = !inPrologue, right = drawerOpen();
+    document.body.classList.toggle("dock-bottom", bottom);
+    document.body.classList.toggle("dock-left", right);
+    document.body.classList.toggle("bt-inventory", layout.tab === "inventory");
+    document.body.classList.toggle("bt-terminal", layout.tab === "terminal");
+    bp.querySelector('[data-bp="inventory"]').classList.toggle("on", layout.tab === "inventory");
+    bp.querySelector('[data-bp="terminal"]').classList.toggle("on", layout.tab === "terminal");
+    bp.querySelector('[data-bp="terminal"]').style.display = t ? "" : "none";
+    bp.querySelector(".bp-meta").textContent = layout.tab === "inventory" ? `₡ ${city.money}` : t ? "mabel" : "";
+    const now = `${bottom}${t}${right}${layout.tab}`;
+    if (now !== was) { was = now; requestAnimationFrame(() => { game.scale.refresh(); fitUI(); fitTerm(); }); }
+  };
+  // the terminal fills the bottom panel: as many columns and rows as fit
+  const fitTerm = () => {
+    if (MOBILE || !termOpen()) return;
+    const fs = Math.round(Math.min(18, Math.max(13, 13 * parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui") || 1))));
+    if (term.options.fontSize !== fs) term.options.fontSize = fs;
+    // the real size of one character cell, as xterm draws it (a guess from the font size runs over)
+    const screen = tpanel.querySelector(".crt-screen"), cs = getComputedStyle(screen);
+    const cell = term._core?._renderService?.dimensions?.css?.cell;
+    const cw = cell?.width || fs * 0.6, ch = cell?.height || fs * 1.25;
+    const w = screen.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 14;   // 14: the scrollbar
+    const h = screen.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const cols = Math.max(40, Math.floor(w / cw)), rows = Math.max(6, Math.floor(h / ch));
+    if (cols !== term.cols || rows !== term.rows) { term.resize(cols, rows); requestAnimationFrame(fitTerm); }   // again, once the new font size has settled
+  };
+  setInterval(dock, 120);
+  // the game picture re-fits whenever its area changes (panels opening, dragging a sash), not only on window resize
+  new ResizeObserver(() => requestAnimationFrame(() => {
+    try { room().relayout(); } catch { /* no room yet */ }
+    game.scale.refresh(); fitTerm();
+  })).observe(document.getElementById("game"));
+  // drag the borders to resize the side panel and the bottom panel; sizes are remembered
+  const SIZE_KEY = "lantern-isle-panels";
+  const sizes = (() => { try { return JSON.parse(localStorage.getItem(SIZE_KEY) || "{}"); } catch { return {}; } })();
+  // The game area keeps a shape the room can fill, so there are never black bars: the view is at most as wide as the
+  // room (560 px max) and at least 140 px tall, so a wide, flat area would show past the room's walls. The bottom panel
+  // gives up height for it (the room decides how much), and takes it back in a wider room. Your dragged size is kept.
+  let lastBh = "", lastSw = "";
+  const applySizes = () => {
+    const b = document.body;
+    if (b.classList.contains("mobile")) return;
+    const sw = sizes.sw ? Math.min(innerWidth * 0.6, Math.max(220, sizes.sw)) : null;
+    if (`${sw}` !== lastSw) { lastSw = `${sw}`; sw ? b.style.setProperty("--sw", `${sw}px`) : b.style.removeProperty("--sw"); }
+    if (!b.classList.contains("dock-bottom")) { if (lastBh) { lastBh = ""; b.style.removeProperty("--bh"); } return; }
+    let bh = sizes.bh ? Math.min(innerHeight * 0.7, Math.max(140, sizes.bh)) : innerHeight * 0.42;
+    const areaW = document.getElementById("game").clientWidth || innerWidth;
+    let roomW = 560;
+    try { roomW = Math.min(560, room().roomW || 560); } catch { /* no room yet */ }
+    const maxRatio = Math.max(320, roomW) / 140, minRatio = 320 / 180;
+    const minH = areaW / maxRatio, maxH = areaW / minRatio;              // the game area's height must lie between these
+    bh = Math.min(bh, innerHeight - minH);                                 // too flat: the bottom panel gets shorter
+    bh = Math.max(bh, innerHeight - maxH, 120);                            // too tall: it gets taller
+    const v = `${Math.round(bh)}px`;
+    if (v !== lastBh) { lastBh = v; b.style.setProperty("--bh", v); }
+  };
+  applySizes();
+  setInterval(applySizes, 150);                                            // a new room, or the bottom panel docking
+  window.addEventListener("resize", applySizes);
+  for (const [id, dir] of [["sash-v", "v"], ["sash-h", "h"]]) {
+    const sash = document.createElement("div");
+    sash.id = id; sash.className = "sash";
+    document.body.appendChild(sash);
+    sash.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); sash.setPointerCapture(e.pointerId);
+      sash.classList.add("on"); document.body.classList.add("dragging", dir === "v" ? "dv" : "dh");
+      const move = (ev) => {
+        if (dir === "v") sizes.sw = innerWidth - ev.clientX; else sizes.bh = innerHeight - ev.clientY;
+        applySizes();
+      };
+      const up = () => {
+        sash.classList.remove("on"); document.body.classList.remove("dragging", "dv", "dh");
+        sash.removeEventListener("pointermove", move); sash.removeEventListener("pointerup", up);
+        try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch { /* private mode */ }
+      };
+      sash.addEventListener("pointermove", move); sash.addEventListener("pointerup", up);
+    });
+    sash.addEventListener("dblclick", () => {                         // double-click: back to the default size
+      delete sizes[dir === "v" ? "sw" : "bh"]; applySizes();
+      try { localStorage.setItem(SIZE_KEY, JSON.stringify(sizes)); } catch { /* private mode */ }
+    });
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(() => { fitUI(); fitTerm(); }));
+}
+// laptops and desktops: panels, dialogue and the controls hint grow with the game picture (style.css, --ui)
+function fitUI() {
+  const c = document.querySelector("#game canvas");
+  if (!c || MOBILE) return;
+  const r = c.getBoundingClientRect(), ui = Math.min(2, Math.max(1, Math.min(innerWidth / 960, innerHeight / 540)));
+  document.documentElement.style.setProperty("--ui", ui.toFixed(3));
+  // the controls hint lives in the black band under the picture; with no band (a 16:9 screen) it would sit on the hotbar
+  document.getElementById("help")?.classList.toggle("nofit", innerHeight - r.bottom < 30 * ui);
+}
+window.addEventListener("resize", () => requestAnimationFrame(fitUI));
+setTimeout(fitUI, 300); setTimeout(fitUI, 1500);
 
 // --- saved progress (survives page reloads; Linux itself still resets) ---
 const SAVE_KEY = "lantern-isle-progress";
@@ -26,7 +178,22 @@ function saveProgress() {
 }
 const progress = loadProgress();
 city.load(progress.city);
-const saveCity = () => { progress.city = city.save(); saveProgress(); };
+// his phone (work orders) and his field notes aren't items: they live in the side panel. Old saves: take them out.
+for (const id of ["phone", "fieldnotes"]) { delete city.inv[id]; city.slots = city.slots.map((s) => (s === id ? null : s)); }
+if (city.held() === null && city.sel >= 0 && !city.slots[city.sel]) city.sel = -1;
+const saveCity = () => { checkNoted(); progress.city = city.save(); saveProgress(); };
+// where the story is, for the work orders and the field notes (records.js)
+const recState = () => ({ city, phase: progress.introSeen ? "island" : progress.phase, step: progress.step || 0, steps: chapter1.length, town: TOWN });
+// something new in his field notes: "Noted." (the first time, silently: an old save, a jump)
+function checkNoted() {
+  const ids = fieldNotes(recState()).map((n) => n.id);
+  if (city.noted == null) { city.noted = ids; city.read = ids; return; }
+  const fresh = ids.filter((id) => !city.noted.includes(id));
+  city.noted = [...new Set([...city.noted, ...ids])];
+  if (fresh.length) try { room().toast("Noted."); } catch { /* not started yet */ }
+}
+// an old save or a jump: what's already in the notes counts as seen, so only new finds say "Noted."
+if (city.noted == null) { const ids = fieldNotes(recState()).map((n) => n.id); city.noted = ids; city.read = ids; }
 // a new kind of item when all 9 hotbar slots are taken: it's in the bag
 city.onBag = (id) => { try { room().toast(`${id === "ticket" ? "Ticket" : ITEMS[id].name} → bag (E)`); } catch { /* not started yet */ } };
 city.onPutOut = () => { try { room().toast("He drops it and grinds it out under his heel."); } catch { /* not started yet */ } };
@@ -50,7 +217,8 @@ const LANTERN_LIT = [
   ["", "Her lights blinked, slowly."],
   ["", "On the small table lay a folded note."],
   ["Tobias", "'To the next keeper.' That's me. But it's... it's probably for you, Technician. Isn't it."],
-  ["", "Walk with \u2190 \u2192 or A D. Hold Shift to hurry. Press I next to things. E opens your bag.\nStart with the note."],
+  ["", MOBILE ? "Hold [\u25c0] [\u25b6] to walk. Tap [I] next to things. Double-tap an item on the bar to use it.\nStart with the note."
+              : "Walk with [\u2190] [\u2192]. Hold [Shift] to hurry. Press [I] next to things (a sign shows what they are).\nStart with the note."],
 ];
 const CHAPTER_END = [
   "Chapter 1 complete.",
@@ -93,12 +261,14 @@ const JOURNEY_CHECKS = [
 
 function journeyInteract(name) {
   if (name === "board") return openBoard();
+  if (name === "counter") city.flags.counter = true;
   if (name === "counter") return openCounter((r) => {
     saveCity();
     if (r === "department") say([["Clerk", `${TOWN}? That's twenty-two.`], ["", "His card comes back red."],
       ["Clerk", "...Reassignment order. Department pays, then. You could have said."]]);
     else if (r === "bought") say([["Clerk", "Next."]]);
   });
+  if (name === "kiosk") city.flags.kiosk = true;
   if (name === "kiosk") return openShop((bought) => { saveCity(); if (bought.length) say([["Kiosk", "Card. ...Thank you for your purchase."]]); });
   if (name === "bench") {
     city.wait(5); saveCity();
@@ -137,6 +307,8 @@ function onTrigger(id, scene) {
          ["", "Pencil. No name. He knows the handwriting."],
          ["Note", "The alley behind the fish market. Eight."]], () => { f.note = true; city.add("note"); saveCity(); scene.refreshHotbar(); });
   }
+  if (id === "checkin") checkIn();
+  if (id === "tr_brief" && !f.tr_brief) say(TR_BRIEF, () => { f.tr_brief = true; saveCity(); });
   if (id === "ines") {
     if (f.met) return scene.toast("Empty. Just the rain on the bins.");
     scene.faceTo(scene.figures.ines.x);
@@ -146,6 +318,57 @@ function onTrigger(id, scene) {
     }));
   }
 }
+
+// The inn. Just after he signs in, the Ministry calls and gives him the rule.
+function call() {
+  const f = city.flags;
+  if (f.called) return;
+  say([
+    ["", "His phone rings. No number on the screen. There never is."],
+    ["Voice", "Technician. You've arrived."],
+    ["Elias", "Saltgate. The ferry's suspended. I cross at six."],
+    ["Voice", "The new keeper is already on the island. Tobias. He'll assist you."],
+    ["Voice", "If anyone approaches you, about the island or the keeper, you report it. Tonight."],
+    ["Elias", "Understood."],
+    ["Voice", "Always on."],
+    ["", "Click."],
+  ], () => { f.called = true; saveCity(); });
+}
+
+// Back from the alley: he switches the phone on again (she made him turn it off), and it has been waiting.
+function checkIn() {
+  const f = city.flags;
+  if (!f.called || !f.met || f.checkin || ui.isOpen() || panelOpen()) return;
+  say([["", "He switches his phone back on. One message, waiting."]], () =>
+    openPhone({ title: "BRIGHTLINE · 7-L/0312", message: `CONFIRM ARRIVAL: ${TOWN.toUpperCase()}. ANY CONTACT TO REPORT?`, answers: ["None."] },
+      (answer) => {
+        if (!answer) return room().toast("He puts the phone away. It will ask again.");
+        f.checkin = true; saveCity();
+        say([["", "Sent. The answer comes at once."], ["Phone", "NOTED. CROSSING 06:00. ALWAYS ON."], ["", "He puts the phone face down."]]);
+      }));
+}
+
+const OLDMAN = [
+  ["Old man", "Ferry's off. Weather."],
+  ["Old man", "Only Bram goes across in this. Bram, or nobody."],
+  ["Old man", "You for the island? ...Their clock stopped again, I hear. Third time this spring."],
+];
+const OLDMAN_AGAIN = [["Old man", "Bram. Six o'clock. If he's sober, he goes."]];
+const FISHER = [
+  ["Dock worker", "Mm?"],
+  ["Dock worker", "Don't ask me about the island. I unload fish."],
+  ["Dock worker", "Nobody from over there comes across anymore. Not since the forms."],
+];
+const FISHER_AGAIN = [["Dock worker", "I unload fish."]];
+
+// Room 3, 03:05: the view from the window (game.js draws it). The light blinks while the first line is up.
+const WINDOW = [
+  ["", "Rain. Black water. The island, a darker shape against the dark."],
+  ["", "Then, on the far cliff, a light. Small. White. Not the lighthouse."],
+  ["", "Half a second. Gone."],
+  ["", "03:05."],
+  ["", "The weather station. Dead for years, she wrote."],
+];
 
 // In the alley. Ines stays a shape against the window; we never see her face.
 const ALLEY = [
@@ -182,6 +405,7 @@ function onCaught(exit, back) {
 function canExit(exit, roomKey) {
   const f = city.flags;
   if (exit.to === "inn_room" && !f.room) { say([["Innkeeper", "Rooms are for guests."]]); return false; }
+  if (exit.to === "alley" && !f.room) { say([["", "He's still carrying his bag. A room first. The alley at eight."]]); return false; }
   if (exit.to === "pier") {
     if (!f.slept) say([["", "The pier is black water and a chain across the steps. The crossing is at dawn."]]);
     else crossing();
@@ -196,23 +420,43 @@ function saltgateInteract(name) {
     if (f.room) return openShop((bought) => { saveCity(); room().refreshHotbar();
       say([["Innkeeper", bought.length ? "Card. ...Room three's upstairs, if you've forgotten." : "Room three. Upstairs. Don't open the window, it doesn't close."]]); });
     const first = city.wet > 25 ? ["Innkeeper", "You're soaked through. Towel's extra."] : ["Innkeeper", "Evening."];
-    const pay = city.money >= 6
-      ? (city.money -= 6, [["", "Card. Beep."], ["Innkeeper", "Room three. Upstairs. Don't open the window, it doesn't close."]])
-      : [["", "His card comes back red."], ["Innkeeper", "...Department business? Fine. They'll pay. They always pay, eventually."]];
-    return say([first, ["Innkeeper", "One night, six credits. Breakfast is whatever's left."], ...pay], () => { f.room = true; saveCity(); });
+    const paid = city.money >= 6;
+    if (paid) city.money -= 6;
+    return say([first, ["Innkeeper", "One night, six credits. Breakfast is whatever's left."],
+      ...(paid ? [["", "Card. Beep."]]
+               : [["", "His card comes back red."], ["Innkeeper", "...Department business? Fine. They'll pay. They always pay, eventually."]]),
+      ["", `A green line crawls across the little screen on the counter: GUEST LOGGED · ELIAS · 7-L/0312 · ROOM 3 · ${city.clock()}${paid ? "" : " · CHARGED: DEPT 7-L"}`],
+      ["Innkeeper", "And the book. Paper. They like both."],
+      ["", "He signs under a column of names nobody will ever read. Somebody will."],
+      ["Innkeeper", "Room three. Upstairs. Don't open the window, it doesn't close."],
+      ["Innkeeper", "Leave the bag. I'll take it up."],
+    ], () => { f.room = true; saveCity(); call(); });
+  }
+  if (name === "oldman") return !f.met ? say([["Old man", "Evening."]])
+    : say(f.oldman ? OLDMAN_AGAIN : OLDMAN, () => { f.oldman = true; saveCity(); });
+  if (name === "worker") return !f.met ? say([["", "He doesn't look up."]])
+    : say(f.fisher ? FISHER_AGAIN : FISHER, () => { f.fisher = true; saveCity(); });
+  if (name === "window") {
+    if (!f.woke) return say([["", "Rain on the glass. Across the water, the island: a darker dark. The lighthouse is out."]]);
+    if (f.slept) return say([["", "Grey morning. The island, clear across the water. The lighthouse still dark. Nothing on the cliff."]]);
+    if (f.saw) return say([["", "Nothing now. Just the rain."]]);
+    city.time = 3 * 60 + 5;
+    const close = room().windowView({ blink: true });
+    return say(WINDOW, () => { close(); f.saw = true; saveCity(); });
   }
   if (name === "bed") {
     if (!f.met) return say([["", "He sits on the bed with his coat still on. Not yet. Eight o'clock. The alley."]]);
     if (f.slept) return say([["", "Grey light at the window. The pier. Six o'clock."]]);
-    return say([["", "He lies down in his coat. The rain keeps on. He reads two pages of her notebook and doesn't sleep, and then he does."]], () => {
+    if (f.woke && !f.saw) return say([["", "He can't settle. Rain ticking on the window."]]);
+    const sleep = (then) => {
       const cam = room().cameras.main;
       cam.fadeOut(900, 0, 0, 0);
-      cam.once("camerafadeoutcomplete", () => {
-        city.time = 5 * 60 + 40; f.slept = true; saveCity();
-        cam.fadeIn(1200, 0, 0, 0);
-        room().toast("05:40. Her train left ten minutes ago.");
-      });
-    });
+      cam.once("camerafadeoutcomplete", () => { then(); saveCity(); cam.fadeIn(1200, 0, 0, 0); });
+    };
+    if (!f.woke) return say([["", "He lies down in his coat. The rain keeps on. He reads two pages of her notebook and doesn't sleep, and then he does."]],
+      () => sleep(() => { city.time = 3 * 60 + 4; f.woke = true; room().toast("03:04. Awake. He doesn't know why."); }));
+    return say([["", "He lies down again. He doesn't sleep. Then, much later, he does."]],
+      () => sleep(() => { city.time = 5 * 60 + 40; f.slept = true; room().refreshArt(); room().toast("05:40. Her train left ten minutes ago. He picks up his bag."); }));
   }
 }
 
@@ -222,8 +466,7 @@ const room = () => game.scene.getScene("room");
 const COFFEE_SIPS = ["A sip. Bitter. Warm.", "Another sip. The station is a little less grey.", "The last of it. The cup goes in the bin."];
 function useHeld(id) {
   const toast = (t) => room().toast(t);
-  if (id === "phone") toast(`${city.clock()}  ·  ₡${city.money}\nBRIGHTLINE: REASSIGNMENT 7-L/0312\nCentral Station → ${TOWN}. Crossing arranged.`);
-  else if (id === "ticket") toast(`One way to ${city.ticket}. Valid today, any train.`);
+  if (id === "ticket") toast(`One way to ${city.ticket}. Valid today, any train.`);
   else if (id === "coffee") {
     toast(COFFEE_SIPS[city.sips]);
     if (++city.sips >= COFFEE_SIPS.length) { city.sips = 0; city.take("coffee"); }
@@ -232,7 +475,7 @@ function useHeld(id) {
   else if (id === "note") toast("Pencil. No name. He knows the handwriting.\n“The alley behind the fish market. Eight.”");
   else if (id === "keys") toast("Two keys on a ring. The big one: the lamp room. The small one: no door she ever found.");
   else if (id === "notebook") openNotebook();
-  else if (id === "lantern") toast("The keeper's lantern. It sticks in the cold. Hit it twice, gently.");
+  else if (id === "lantern") toast("The keeper's lantern. Its light shakes a little in his hand.");
   else if (id === "torch") { city.torchOn = !city.torchOn; toast(city.torchOn ? "Click. A cold white beam." : "Click. Dark again."); }
   else if (id === "cigarettes") {                    // F: from his fingers to his lips and back
     if (city.cig === "mouth") { city.cig = "hand"; toast("He takes it from his lips. Smoke drifts off his fingers."); }
@@ -285,6 +528,7 @@ function showPuzzle() {
       if (!ok) return;
       progress.step++;
       hintLevel = 0;
+      checkNoted();
       saveProgress();
       setTimeout(() => ui.noteText(p.solved, showPuzzle, { stamp: true }), 900);
     },
@@ -300,6 +544,7 @@ function onInteract(name, room = "lighthouse") {
     if (name === "mabel") ui.openDialog({ name: "Mabel", message: mabelLine() });
     return;
   }
+  if (room === "training") return trainingInteract(name);
   if (SALTGATE_ROOMS.includes(room)) return saltgateInteract(name);
   if (["concourse", "gates", "express"].includes(room)) return journeyInteract(name);
   // City rooms (Chapter 0): placeholders until each scene is written in
@@ -342,6 +587,267 @@ function arrive() {                                  // off the train: the night
   city.time = 19 * 60 + 41; city.chapter = "saltgate"; city.boarded = false;
   saveCity(); setPhase("saltgate"); window.goRoom("saltgate");
 }
+// The training drill (after the opening cards, before the letter): Relay Hall 7, the day before the journey.
+const TR_BRIEF = [
+  ["Supervisor", "Technician. Recertification. Once a year, same as everyone."],
+  ["Supervisor", "A torch from the equipment locker. The drill folder is written on rack 7's tag. Then the practice console."],
+  ["Supervisor", "The practice machine is old stock. A lighthouse relay image. Keeper account. Don't ask."],
+  ["Elias", "Yes, supervisor."],
+];
+const TR_END = [
+  ["Supervisor", "Four of four. Pass."],
+  ["Supervisor", "The line at 03:05?"],
+  ["Elias", "Not a relay."],
+  ["Supervisor", "Drill data. Ignore it."],
+  ["", "He hands back the torch."],
+  ["Supervisor", "And this came for you. Sealed. From upstairs."],
+  ["", "A Brightline envelope. His name, typed."],
+  ["Supervisor", "Don't open it here."],
+];
+// the drill runs in the VM: a small command (drill) and three files in /tmp/drill, written through the hidden root shell
+// (checker.js) when he first sits down. He finds the answers in the shell and writes them into the report form pinned on
+// top of the terminal (drillReport below); the game checks them.
+const DRILL_FILES = {
+  "/tmp/drill/readme.txt": `Brightline recertification drill.
+Find the answers here, in the shell.
+Write them on the Report form (side panel).
+Type  drill  to see the next question.
+`,
+  "/tmp/drill/relay.log": `RELAY HALL 7 · DRILL LOG
+01:00  R-12  OK
+01:00  R-13  OK
+01:00  R-14  FAIL  no carrier
+02:00  R-12  OK
+02:00  R-13  OK
+02:00  R-14  FAIL  no carrier
+03:00  R-12  OK
+03:00  R-13  OK
+03:00  R-14  FAIL  no carrier
+03:05  LOGIN  wst-1  (unlisted)
+04:00  R-12  OK
+04:00  R-13  OK
+04:00  R-14  FAIL  no carrier
+`,
+  "/tmp/drill/roster.txt": `On shift, Relay Hall 7:
+  desk 41   ELIAS
+  desk 42   (empty)
+  desk 43   (empty)
+`,
+  "/usr/local/bin/drill": `#!/bin/sh
+n=$(cat /tmp/drill/.step 2>/dev/null || echo 0)
+case $n in
+0) q="Where are you right now?|(pwd prints the folder you're in.)";;
+1) q="Go to the drill folder from rack 7's tag (cd)|and list it (ls). How many files are there?";;
+2) q="Read relay.log (cat relay.log).|Which relay failed?";;
+3) q="One line in relay.log is not a relay.|What time is on it?";;
+*) echo "Drill complete: 4 of 4."; echo "Report to the supervisor."; exit 0;;
+esac
+echo "DRILL $((n+1)) of 4"
+echo "$q" | tr '|' '\n'
+echo "Write the answer on the Report form."
+`,
+};
+// the drill questions, also shown in the strip pinned on top of the terminal (the same words as the drill command)
+const DRILL_Q = ["Where are you right now? (pwd prints the folder you're in.)",
+  "Go to the drill folder from rack 7's tag (cd) and list it (ls). How many files are there?",
+  "Read relay.log (cat relay.log). Which relay failed?",
+  "One line in relay.log is not a relay. What time is on it?"];
+// The report form: a paper form in its own tab of the side panel ("Report"), while the drill is on. One blank per drill
+// question; he finds the answer in the terminal, writes it on the blank and presses Enter. Correct: written in ink, the
+// next blank opens. Done: signed and stamped.
+const REPORT = [
+  ["Present working directory", "(pwd)", "/..."],
+  ["Number of files in the drill folder", "(cd, ls)", "0"],
+  ["Relay reporting a failure", "(cat relay.log)", "R-.."],
+  ["Time of the entry that is not a relay", "(relay.log)", "00:00"],
+];
+const DRILL_HINT = ["Type pwd in the terminal and press Enter. Copy what it prints.",
+  "cd into the folder from rack 7's tag, then ls. Count the names.",
+  "cat relay.log, then look for FAIL.",
+  "Every relay line is on the hour. One line isn't."];
+let drillShown = false;
+const drillReport = (() => {
+  const paper = document.createElement("div");
+  paper.className = "rp-paper";
+  let shown = "", msg = "", checking = false;
+  const answers = () => (city.flags.tr_ans ||= []);
+  const norm = (t) => t.trim().toLowerCase().replace(/\s+/g, "");
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const active = () => phase === "training" && city.flags.tr_tag && !city.flags.tr_done;
+  async function check(n, raw) {
+    const a = norm(raw);
+    if (n === 0) {                                                       // any folder that exists (where he happens to be)
+      const p = raw.trim().replace(/\/+$/, "") || "/";
+      if (!p.startsWith("/") || !/^[\w./-]+$/.test(p)) return false;
+      return checker.run(`[ -d '${p}' ]`, 3000).catch(() => true);
+    }
+    if (n === 1) return a === "3" || a === "three";
+    if (n === 2) return ["r-14", "r14", "14"].includes(a);
+    return ["03:05", "3:05", "0305"].includes(a);
+  }
+  async function enter(input) {
+    const f = city.flags, n = f.tr_step || 0;
+    if (checking || n >= 4 || !input.value.trim()) return;
+    checking = true;
+    const ok = await check(n, input.value);
+    checking = false;
+    if (!ok) { msg = DRILL_HINT[n]; render(true); const i = paper.querySelector(".rp-in"); i.value = input.value; i.classList.add("bad"); i.focus(); return; }
+    answers()[n] = input.value.trim(); f.tr_step = n + 1; msg = ""; saveCity();
+    checker.run(`echo ${n + 1} > /tmp/drill/.step`).catch(() => {});     // the drill command shows the next question
+    render(true);
+    paper.querySelector(".rp-in")?.focus();
+  }
+  function render(force = false) {
+    const f = city.flags, n = f.tr_step || 0, key = `${active()}:${n}`;
+    if (!force && key === shown) return;
+    shown = key;
+    const hadFocus = paper.contains(document.activeElement);
+    const done = n >= 4;
+    paper.innerHTML =
+      `<div class="rp-top"><span class="rp-brand">BRIGHTLINE</span><span>FORM RH-7/R</span></div>` +
+      `<div class="rp-title">Recertification Report</div>` +
+      `<div class="rp-sub">Relay technicians · annual · practice machine</div>` +
+      `<div class="rp-meta"><span>Technician <u class="rp-ink">Elias</u></span><span>Hall <u>7</u></span><span>Desk <u>41</u></span></div>` +
+      `<ol class="rp-qs">` + REPORT.map(([q, how, ph], i) => `<li class="${i < n ? "ok" : i === n ? "now" : "todo"}">` +
+        `<div class="rp-q">${esc(q)} <span class="rp-how">${esc(how)}</span></div>` +
+        `<div class="rp-line">${i < n ? `<span class="rp-ink">${esc(answers()[i] || "✓")}</span>`
+          : i === n ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(ph)}">` : ""}</div>` +
+        (i === n && msg ? `<div class="rp-note">${esc(msg)}</div>` : "") + `</li>`).join("") + `</ol>` +
+      `<div class="rp-foot">${done ? "" : `<p class="rp-help">Find each answer in the terminal. Write it on the line and press Enter.</p>`}` +
+      `<div class="rp-sign"><span>Signature</span><u>${done ? `<span class="rp-ink">Elias</span>` : ""}</u></div>` +
+      `<div class="rp-sign"><span>Supervisor</span><u></u></div></div>` +
+      (done ? `<div class="rp-stamp">COMPLETE<small>4 / 4</small></div>` : "") +
+      `<div class="rp-fine">Do not read what passes through. Always on.</div>`;
+    const input = paper.querySelector(".rp-in");
+    if (input) {
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") { e.preventDefault(); enter(input); }
+        else if (e.key === "Escape") { e.preventDefault(); input.blur(); }
+      });
+      input.addEventListener("input", () => input.classList.remove("bad"));
+      if (hadFocus) input.focus();
+    }
+  }
+  setInterval(() => render(), 300);
+  return { el: paper, active, render };
+})();
+let drillReady = false, drillInstalling = null;
+// Written in short pieces: the hidden shell is a serial line, and a long line loses characters on the way in.
+const sq = (t) => `'${t.replace(/'/g, "'\\''")}'`;                 // a single-quoted shell string
+// progress(done, total) is called as the pieces go in (for the loading bar on the terminal)
+async function installDrill(progress = () => {}) {
+  if (drillReady) { progress(1, 1); return true; }
+  if (drillInstalling) return drillInstalling;
+  // every command first, so the bar knows how many there are
+  const cmds = ["mkdir -p /tmp/drill /usr/local/bin"];
+  for (const [path, text] of Object.entries(DRILL_FILES)) {
+    cmds.push(`: > ${path}`);
+    let batch = [];
+    const flush = () => { if (batch.length) cmds.push(`printf '%s\\n' ${batch.map(sq).join(" ")} >> ${path}`); batch = []; };
+    for (const line of text.replace(/\n$/, "").split("\n")) {
+      if (batch.join(" ").length + line.length > 120) flush();
+      batch.push(line);
+    }
+    flush();
+  }
+  cmds.push("chmod 755 /usr/local/bin/drill; chmod 777 /tmp/drill");
+  cmds.push(`echo ${city.flags.tr_step || 0} > /tmp/drill/.step; chmod 666 /tmp/drill/.step`);
+  cmds.push("[ -x /usr/local/bin/drill ] && grep -q R-14 /tmp/drill/relay.log");
+  drillInstalling = (async () => {
+    for (let k = 0; k < cmds.length; k++) {
+      if (!(await checker.run(cmds[k], 6000))) return false;
+      progress(k + 1, cmds.length);
+    }
+    return (drillReady = true);
+  })();
+  const ok = await drillInstalling;
+  drillInstalling = null;
+  return ok;
+}
+// a loading bar over the terminal while the practice machine gets the drill (and while it's still booting)
+const termLoad = (() => {
+  const box = document.createElement("div");
+  box.id = "tload";
+  box.innerHTML = `<div class="tl-t">Connecting to the practice machine</div><div class="tl-bar"><div></div></div><div class="tl-s"></div>`;
+  document.querySelector("#terminal-panel .crt-screen").appendChild(box);
+  const bar = box.querySelector(".tl-bar div"), sub = box.querySelector(".tl-s");
+  return {
+    show(text = "Connecting to the practice machine") { box.querySelector(".tl-t").textContent = text; box.classList.add("on"); this.set(0, ""); },
+    set(f, s) { bar.style.width = `${Math.round(f * 100)}%`; sub.textContent = s ?? `${Math.round(f * 100)}%`; },
+    hide() { box.classList.remove("on"); },
+  };
+})();
+async function openDrillTerminal() {
+  ui.openTerminal();
+  if (drillReport.active()) showTab("report");                          // the report form beside the terminal
+  if (drillReady) { termLoad.hide(); return; }
+  termLoad.show();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (await installDrill((d, t) => termLoad.set(d / t))) {
+      termLoad.set(1, "Ready.");
+      setTimeout(() => {
+        termLoad.hide();
+        if (!drillShown) { drillShown = true; emulator.serial0_send("clear; drill\n"); }
+      }, 350);
+      return;
+    }
+    termLoad.set(0, "The machine is still starting...");                 // booting: wait and try again
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  termLoad.set(0, "No answer from the practice machine. Close the terminal ([Esc]) and try again.");
+}
+function startTraining() {
+  inPrologue = false; setPhase("training");
+  city.chapter = "training"; city.time = 17 * 60 + 20; saveCity();
+  window.goRoom("training");
+}
+function endTraining() {
+  const f = city.flags;
+  say(TR_END, () => {
+    f.tr_done = true; city.take("torch", city.inv.torch || 1); city.torchOn = false; city.sel = -1;
+    checker.run("rm -rf /tmp/drill /usr/local/bin/drill");
+    saveCity(); theLetter();
+  });
+}
+// the letter (P1): he reads it at home that night; then the station, the next morning
+function theLetter() {
+  inPrologue = true;
+  playPrologue(() => {
+    inPrologue = false;
+    city.chapter = "station"; city.time = 6 * 60 + 52; saveCity();
+    setPhase("station"); window.goRoom("concourse");
+  }, { from: "P1", until: "P2" });
+}
+function trainingInteract(name) {
+  const f = city.flags, toast = (t) => room().toast(t);
+  if (name === "supervisor") {
+    if (!f.tr_brief) return say(TR_BRIEF, () => { f.tr_brief = true; saveCity(); });
+    if ((f.tr_step || 0) >= 4) return endTraining();
+    return say([["Supervisor", f.tr_tag ? "The console, technician." : f.tr_torch ? "Rack 7. The tag." : "The locker. A torch."]]);
+  }
+  if (name === "locker") {
+    if (!f.tr_brief) return say([["Supervisor", "Over here first, technician."]]);
+    if (f.tr_torch) return say([["", "Spare fuses. A tin of nothing."]]);
+    city.add("torch"); f.tr_torch = true; saveCity();
+    return say([["", "A Brightline torch, still in its strap."],
+      ["", MOBILE ? "It's on your bar now. Tap its slot to hold it; double-tap to switch it on." : "It's on your bar now. Press its number [1]–[9] to hold it; [F] switches it on."]]);
+  }
+  if (name === "rack") {
+    if (f.tr_tag) return say([["", "RACK 7 · DRILL FILES: /tmp/drill"]]);
+    if (city.held() === "torch" && city.torchOn) {
+      f.tr_tag = true; saveCity();
+      return say([["", "In the torch light, the tag: RACK 7 · DRILL FILES: /tmp/drill"]]);
+    }
+    if (city.held() === "torch") return say([["", MOBILE ? "Switch it on: double-tap the torch." : "Switch it on: [F]."]]);
+    return say([["", "Rack 7. The tag is in the dark between the racks. Too dark to read."]]);
+  }
+  if (name === "console") {
+    if (!f.tr_brief) return say([["Supervisor", "Not yet, technician."]]);
+    if (!f.tr_tag) return say([["Elias", "...Which folder? It's on rack 7's tag."]]);
+    openDrillTerminal();
+  }
+}
 let phase = progress.introSeen ? "island" : (progress.phase || "intro");
 let inPrologue = phase === "intro" || phase === "crossing";
 const setPhase = (p) => { phase = progress.phase = p; saveProgress(); };
@@ -354,9 +860,10 @@ function crossing() {
 const game = startGame({
   ui, onInteract, activity,
   dark: !progress.introSeen,                                  // the lighthouse is dark until he lights the lantern
-  paused: () => inPrologue || paperOpen(),
+  paused: () => inPrologue || paperOpen() || fieldNotesOpen(),
   onLit: () => { progress.introSeen = true; setPhase("island"); say(LANTERN_LIT); },
-  room: phase === "island" ? (progress.room || "lighthouse")
+  room: phase === "training" ? "training"
+      : phase === "island" ? (progress.room || "lighthouse")
       : phase === "saltgate" ? (progress.room || "saltgate")
       : (progress.room && phase === "station" ? progress.room : "concourse"),
   onRoomChange: (room) => { progress.room = room; saveCity(); },
@@ -367,12 +874,22 @@ const game = startGame({
   onUse: useHeld,
 });
 
-if (phase === "intro") playPrologue(() => { inPrologue = false; setPhase("station"); }, { until: "P2" });
+// Phone test: open the game with ?term to skip the story and get a button that opens Mabel's terminal.
+// (A button, because a phone only shows its keyboard after a real tap.)
+const VM_TEST = new URLSearchParams(location.search).has("term");
+if (VM_TEST) {
+  const b = document.createElement("button");
+  b.id = "vmtest"; b.textContent = "Open terminal (VM test)";
+  b.onclick = () => { b.remove(); ui.openTerminal(); };
+  document.body.appendChild(b);
+}
+if (VM_TEST) {} else if (phase === "intro") playPrologue(startTraining, { until: "P1" });
+if (!VM_TEST && phase === "training" && city.flags.tr_done) theLetter();   // reloaded during the letter
 if (phase === "crossing") playPrologue(() => { inPrologue = false; holdLantern(); saveCity(); window.goRoom("lighthouse"); }, { from: "P2" });
 
 // E: the bag / inventory (anywhere he's free to move)
 window.addEventListener("keydown", (e) => {
-  if ((e.key === "e" || e.key === "E") && !inPrologue && !ui.isOpen() && !panelOpen() && !paperOpen()) { e.preventDefault(); openInventory(() => { saveCity(); room().refreshHotbar(); room().showHeldName(); }); }
+  if ((e.key === "e" || e.key === "E") && !inPrologue && !ui.isOpen() && !panelOpen() && !paperOpen() && !fieldNotesOpen()) { e.preventDefault(); openBag(); }
 });
 
 // Debug helpers for the DevTools console
@@ -386,10 +903,18 @@ window.resetProgress = () => { localStorage.removeItem(SAVE_KEY); location.reloa
 // --- testing: jump("name") puts you at any point of the story (it rewrites the save and reloads) -------
 // jump() with no name lists them.
 const T = (h, m) => h * 60 + m;
-const JOURNEY = (time, inv, extra = {}) => ({ time, money: 40, inv: { phone: 1, ...inv }, ...extra });
+// the whole Saltgate night happened (for the island presets: his field notes and work orders show it)
+const NIGHT_DONE = { note: true, room: true, called: true, met: true, checkin: true, oldman: true, fisher: true, woke: true, saw: true, slept: true };
+const JOURNEY = (time, inv, extra = {}) => ({ time, money: 40, inv: { ...inv }, ...extra });
 const JUMPS = {
   title:      ["The title card, a brand-new game", null],
-  opening:    ["The opening cards (world, Ines's report, the assignment), then the station", { phase: "intro", room: "concourse" }],
+  opening:    ["The opening cards (title, cold open, Lantern Isle), then the training drill", { phase: "intro", room: "concourse" }],
+  training:   ["Relay Hall 7: the recertification drill, from the start", { phase: "training", room: "training",
+                city: JOURNEY(T(17, 20), {}, { chapter: "training", flags: {} }) }],
+  drill:      ["The drill at the practice console (torch read, tag known)", { phase: "training", room: "training",
+                city: JOURNEY(T(17, 35), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true } }) }],
+  letter:     ["The end of the drill: the supervisor and the letter", { phase: "training", room: "training",
+                city: JOURNEY(T(17, 50), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: 4 } }) }],
   station:    ["Central Station concourse, 06:52, ₡40, no ticket", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}) }],
   rich:       ["The concourse with ₡500, to try the shop and the bag", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}, { money: 500 }) }],
   gates:      ["The gate hall at 07:09 with a Saltgate ticket (Gate 2 opens at 07:10)", { phase: "station", room: "gates",
@@ -399,21 +924,25 @@ const JUMPS = {
   train:      ["On the train; it arrives at Saltgate after ~9 s", { phase: "station", room: "express", city: JOURNEY(T(7, 22), {}, { money: 18, boarded: true }) }],
   saltgate:   ["Saltgate station, 19:41, rain (umbrella in the bag)", { phase: "saltgate", room: "saltgate",
                 city: JOURNEY(T(19, 41), { umbrella: 1, cigarettes: 5 }, { money: 12, chapter: "saltgate" }) }],
-  street:     ["Saltgate street with the note: sneak past the officer into the alley", { phase: "saltgate", room: "saltgate_street",
+  street:     ["Saltgate street with the note: the inn first, then sneak into the alley", { phase: "saltgate", room: "saltgate_street",
                 city: JOURNEY(T(19, 50), { umbrella: 1, note: 1 }, { money: 12, chapter: "saltgate", flags: { note: true } }) }],
   alley:      ["The alley: Ines (silhouette)", { phase: "saltgate", room: "alley",
-                city: JOURNEY(T(19, 58), { umbrella: 1, note: 1 }, { money: 12, chapter: "saltgate", flags: { note: true } }) }],
-  inn:        ["The Low Tide, after meeting Ines: get a room", { phase: "saltgate", room: "inn",
-                city: JOURNEY(T(20, 20), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 12, chapter: "saltgate", flags: { note: true, met: true } }) }],
+                city: JOURNEY(T(19, 58), { umbrella: 1, note: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, room: true, called: true } }) }],
+  inn:        ["The Low Tide on arrival: register, the call", { phase: "saltgate", room: "inn",
+                city: JOURNEY(T(19, 52), { umbrella: 1, note: 1 }, { money: 12, chapter: "saltgate", flags: { note: true } }) }],
+  back:       ["The Low Tide after the alley: the message, the small talk", { phase: "saltgate", room: "inn",
+                city: JOURNEY(T(20, 20), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, room: true, called: true, met: true } }) }],
+  night:      ["Room 3 at 03:04, just woken: go to the window", { phase: "saltgate", room: "inn_room",
+                city: JOURNEY(T(3, 4), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, met: true, room: true, called: true, checkin: true, woke: true } }) }],
   dawn:       ["Room 3 at 05:40: go down and out to the pier", { phase: "saltgate", room: "inn_room",
-                city: JOURNEY(T(5, 40), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, met: true, room: true, slept: true } }) }],
+                city: JOURNEY(T(5, 40), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, met: true, room: true, called: true, checkin: true, woke: true, saw: true, slept: true } }) }],
   crossing:   ["The crossing cards (P2 to P4), then the dark lighthouse", { phase: "crossing", room: "lighthouse",
                 city: JOURNEY(T(5, 55), { umbrella: 1, note: 1, keys: 1, notebook: 1 }, { money: 6, chapter: "saltgate", flags: { note: true, met: true, room: true, slept: true } }) }],
   lighthouse: ["The lighthouse in the dark: light the lantern (I)", { phase: "island", room: "lighthouse",
-                city: JOURNEY(T(6, 30), { umbrella: 1, note: 1, keys: 1, notebook: 1, lantern: 1, cigarettes: 4 }, { money: 6 }) }],
+                city: JOURNEY(T(6, 30), { umbrella: 1, note: 1, keys: 1, notebook: 1, lantern: 1, cigarettes: 4 }, { money: 6, flags: NIGHT_DONE }) }],
 };
 const ISLAND = (step) => ({ introSeen: true, phase: "island", room: "lighthouse", step,
-  city: JOURNEY(T(6, 30), { umbrella: 1, note: 1, keys: 1, notebook: 1, lantern: 1, cigarettes: 4 }, { money: 6 }) });
+  city: JOURNEY(T(6, 30), { umbrella: 1, note: 1, keys: 1, notebook: 1, lantern: 1, cigarettes: 4 }, { money: 6, flags: NIGHT_DONE }) });
 chapter1.forEach((_, i) => { JUMPS[`ch1-${i + 1}`] = [`Chapter 1, puzzle ${i + 1} of ${chapter1.length} (lantern lit)`, ISLAND(i)]; });
 JUMPS["ch1-done"] = ["Chapter 1 finished", ISLAND(chapter1.length)];
 JUMPS.cityday = ["Chapter 0 rooms (a day in the city): Elias's flat", { introSeen: true, phase: "island", room: "flat",
@@ -443,3 +972,13 @@ window.game = game;
 window.goRoom = (room) => game.scene.getScene("room").goTo({ to: room });
 window.city = city;                                   // e.g. city.time = 7*60+9 (07:09), city.money = 100
 window.playOpening = () => { progress.phase = "intro"; progress.room = "concourse"; delete progress.city; saveProgress(); location.reload(); };
+
+// Phones have no console: ?jump=name in the address does jump("name") (the address is cleaned first, so it runs once).
+{
+  const q = new URLSearchParams(location.search), name = q.get("jump"), fresh = q.has("fresh");
+  if (name) {
+    q.delete("jump"); q.delete("fresh");
+    history.replaceState(null, "", location.pathname + (q.toString() ? `?${q}` : ""));
+    window.jump(name, { fresh });                    // &fresh: start with that point's own bag (an empty one at the title)
+  }
+}

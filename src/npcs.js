@@ -9,6 +9,8 @@
 //   room.npcs:   [{ type, x, view, face } | { type: "officer", x, patrol: [a, b], check: true }]
 //   room.walkers: n                                       commuters crossing between the doors
 //   thing.gate:  true                                     a barrier: tap your card (I) to pass
+//   room.luggage: true                                    travellers: most workers carry a bag (in hand while
+//                                                         walking, set down by their feet while standing)
 
 const TYPES = ["worker", "worker_woman", "worker_oldman", "worker_oldwoman", "officer"];
 const WORKERS = TYPES.slice(0, 4);
@@ -16,12 +18,15 @@ const VIEWS = { east: "east", se: "south-east", sw: "south-west", back: "north-e
 const FEET_SIDE = 77 / 96, FEET_34 = 75 / 96;       // feet rows in the 96 px frames (3/4 views sit a little into the floor)
 const SPEED = 28, SPACING = 17, TINT = 0xa8a8a8;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const BAGS = ["suitcase", "holdall"];
+const HAND = [50, 47];                               // the near hand (in his pocket) in the 96 px side frames
 
 export function preloadNPCs(scene) {
   for (const t of TYPES) {
     for (const [v, file] of Object.entries(VIEWS)) scene.load.image(`npc_${t}_${v}`, `/sprites/cast/${t}/${file}.png`);
     scene.load.spritesheet(`npc_${t}_walk`, `/sprites/cast/${t}/walking_east.png`, { frameWidth: 96, frameHeight: 96 });
   }
+  for (const b of BAGS) scene.load.image(b, `/items/${b}.png`);
 }
 
 export class People {
@@ -71,6 +76,8 @@ export class People {
     const spr = this.s.add.sprite(Math.round(x), this.FLOOR + 1, `npc_${type}_${view}`)
       .setOrigin(0.5, view === "east" ? FEET_SIDE : FEET_34).setDepth(2.6).setTint(TINT);
     const p = { spr, type, x, face: 1, view };
+    if (this.room.luggage && type !== "officer" && Math.random() < 0.65)
+      p.bag = this.s.add.image(0, 0, pick(BAGS)).setTint(TINT);
     this.all.push(p);
     return p;
   }
@@ -98,7 +105,7 @@ export class People {
 
   // walk to x, fade out there, then gone
   leave(p, x) { p.leaving = x; p.view = "east"; }
-  remove(p) { p.spr.destroy(); this.all = this.all.filter((o) => o !== p); }
+  remove(p) { p.spr.destroy(); p.bag?.destroy(); this.all = this.all.filter((o) => o !== p); }
   // step into a gate in the back wall: turn away, a step up, fade
   through(p) {
     p.gone = true;
@@ -262,5 +269,23 @@ export class People {
     }
 
     for (const p of this.all) if (!p.gone) p.spr.x = Math.round(p.x);
+    for (const p of this.all) if (p.bag) this.placeBag(p);
+  }
+
+  // walking or side-on: the bag hangs from the hand by his pocket; standing in a 3/4 view: it's on the floor by his feet
+  placeBag(p) {
+    const s = p.spr, b = p.bag;
+    b.setAlpha(s.alpha).setVisible(s.visible);
+    if (p.gone) { b.setAlpha(0); return; }
+    const walking = s.anims.isPlaying;
+    if (walking || s.texture.key.endsWith("_east")) {
+      const dir = s.flipX ? -1 : 1;
+      const bob = walking && (s.anims.currentFrame?.index ?? 0) % 2 ? 1 : 0;
+      b.setOrigin(0.5, 0).setDepth(s.depth + 0.01).setFlipX(s.flipX)
+        .setPosition(Math.round(s.x + (HAND[0] - 48) * dir), Math.round(this.FLOOR + 1 - (77 - HAND[1]) + bob));
+    } else {
+      b.setOrigin(0.5, 1).setDepth(s.depth - 0.01).setFlipX(false)
+        .setPosition(Math.round(s.x + (p.type.includes("woman") ? -8 : 8)), this.FLOOR + 1);
+    }
   }
 }

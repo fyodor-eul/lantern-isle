@@ -51,7 +51,9 @@ jump()                            // prints the list
 | `saltgate` | Saltgate station, 19:41, rain | the old woman's note, the umbrella, getting wet |
 | `street` | Saltgate street, with the note | sneaking past the officer into the alley |
 | `alley` | The alley | Ines (silhouette), keys and notebook |
-| `inn` | The Low Tide, after the alley | paying for a room, the innkeeper's shop |
+| `inn` | The Low Tide on arrival | the register, the Ministry call, the innkeeper's shop |
+| `night` | Room 3 at 03:04, just woken | the window: the light on the far cliff at 03:05 |
+| `back` | The Low Tide after the alley | the "None." message, the small talk |
 | `dawn` | Room 3 at 05:40 | down, out, the pier opens |
 | `crossing` | The crossing cards (P2 to P4) | then the dark lighthouse |
 | `lighthouse` | The lighthouse in the dark | light the lantern (I) |
@@ -94,7 +96,7 @@ Other console helpers:
 - [ ] Right gate: *"Ticket… Platform 2. Go."*, he steps into the gate → the train.
 - [ ] On the train: it sways; after ~9 s, three ride lines, then Saltgate.
 
-### Saltgate (`saltgate`, `street`, `alley`, `inn`, `dawn`)
+### Saltgate (`saltgate`, `street`, `inn`, `alley`, `back`, `night`, `dawn`)
 - [ ] Rain over the outdoor rooms, darker at night.
 - [ ] Walk right on the platform: the old woman, *"You dropped this."*, the note goes into the bag; F rereads it.
 - [ ] Umbrella: select it, F: open; switch to another item: the umbrella stays up in his other hand.
@@ -104,6 +106,16 @@ Other console helpers:
 - [ ] Notebook (F): handwritten pages, the last page torn out.
 - [ ] Inn: *"Rooms are for guests."* before paying; pay ₡6 (or "department business"); after that, the innkeeper sells items.
 - [ ] Room 3: sleep before meeting Ines → *"Not yet."*; after → fade, 05:40, *"Her train left ten minutes ago."*
+- [ ] Innkeeper: card scanned (GUEST LOGGED line), signs the book. Without credit: CHARGED: DEPT 7-L.
+- [ ] Alley blocked until he has a room ("still carrying his bag").
+- [ ] The suitcase: in his free hand from the station to the inn; behind him (far hand) while he holds an item; gone after registering; back in his hand at 05:40; gone on the island. Opening the umbrella while holding something else *and* the bag folds it ("Two hands, three things.").
+- [ ] Officer card checks (concourse, city): he holds up his card, a red line sweeps it from the officer's scanner, the scanner blinks green, then "Card.". He can't walk during the scan.
+- [ ] Travellers (concourse, gate hall, train): about two in three workers carry a suitcase or a holdall: in hand while walking or side-on, on the floor by their feet in a 3/4 view. Officers and Saltgate locals carry none.
+- [ ] Right after registering: the Ministry call ("…you report it. Tonight.").
+- [ ] Back from the alley: the message, only answer "None."; Esc → asks again next time he enters the inn or Room 3.
+- [ ] Old man and dock worker: one line before the alley; after it, three lines the first time, one line after.
+- [ ] Bed → wakes 03:04 → window shows the island and the light blinks once → bed → 05:40.
+- [ ] At 05:40 Room 3 switches to its daylight painting; the window gives the morning line; the suitcase is back in his hand (also at the window, with his back turned).
 - [ ] Pier before dawn: chained off. After sleeping: the crossing cards.
 
 ### The island (`crossing`, `lighthouse`, `ch1-…`)
@@ -134,3 +146,62 @@ Other console helpers:
 - Placeholder (grey) rooms: only the bus (Story 2).
 - Only Chapter 1's puzzles are wired in; later chapters are in `docs/story.md` but not built yet.
 - Jump frames don't hold items yet (the item floats at his chest for half a second).
+
+## On a phone (portrait)
+
+1. `npx vite --host`, then open the "Network" address on the phone (same Wi-Fi), held upright.
+2. The picture sits on top; under it: the objective and notes, the 9 hotbar slots, and the buttons
+   (◀ ▶ hold to walk · I · E · ✕ = Esc · jump). Hotbar: tap = hold it, double-tap = use it (F), tap what he is holding = put it away.
+3. Tap the story cards, the dialogue box, the newspaper and the notebook to go on.
+4. Lists (ticket counter, kiosk, bag, phone): tap a row to choose it, then its gold button: Buy ₡n, Send, Hold.
+   In the bag, tap an item and then a slot in the top row to put it on that hotbar slot (they swap).
+5. Mabel's terminal fills the screen above the keyboard, with a key row: Tab ^C ↑ ↓ ← → | / - ~ Close.
+6. `?term` on the address skips the story and gives a button that opens the terminal (VM test).
+7. `?jump=name` on the address does `jump("name")` (phones have no console), e.g. `?jump=ch1-1`. Add `&fresh` for that point's own bag: `?jump=title&fresh` starts a brand-new game.
+8. Held sideways, a phone shows "Turn your phone upright."
+
+- [ ] Walking, jumping, interacting, hotbar, bag, shop all work by touch.
+- [ ] Terminal: keyboard comes up, key row sits just above it, `ls -l` output fits the width.
+
+## Tasks and notes (the side panel)
+
+- His phone and his field notes are **not items** any more: they are the side panel, always open.
+  Laptop: docked on the right. Phone: under the picture, below the objective line.
+- Tabs: **Tasks** (Brightline work orders; the current one is shown, click a done one for its details) and **Notes**
+  (his field notes by thread; new entries have a red dot). **Tab** switches tabs on a keyboard.
+- Laptop: the ticket counter, a kiosk, the departures board and a phone message open as a third tab (Tickets / Kiosk /
+  Board / Message) in the side panel. Clicking Tasks or Notes, or Esc, closes it.
+- Finding something new shows **"Noted."**. Both lists are worked out from where the story is (`src/records.js`).
+
+- [ ] Every "Noted." matches a new line in Notes.
+- [ ] Tasks tick over: ticket → train → lodging → standing order (reported after "None.") → crossing → relay.
+
+## Laptop layout (docked like VS Code)
+
+- The game is the "editor". **Right:** the side panel (Tasks | Notes | a shop). **Bottom:** INVENTORY, plus TERMINAL while
+  Mabel's terminal is open. Both are always open; the game picture always fits inside what's left and keeps running.
+- **Resize** by dragging the border between the game and a panel (it lights up gold); double-click a border for the default
+  size. Sizes are remembered.
+- **Inventory:** click an item, then a slot to put it there (they swap), or **Hold**. **E** gives it the keyboard
+  (gold outline: arrows, 1–9, Enter); **Esc** or E gives the keyboard back to the game.
+- **Terminal:** sitting at Mabel's desk opens the TERMINAL tab, full width, sized to the panel; Tab completes; Esc closes it
+  and the panel goes back to INVENTORY.
+
+- [ ] Walk with everything open; buy at the kiosk from the side panel; the counter shows as "Tickets".
+- [ ] Bag: click item → click slot → it moves; Hold puts it in his hand.
+
+## The drill (training, before the letter)
+
+- `jump("training")`: from the start. `jump("drill")`: at the console (torch in hand, tag read). `jump("letter")`: the end.
+- Flow: supervisor (walk in) → equipment locker (torch) → rack 7 (hold the torch, switch it on, [I]) → practice console.
+- The Report tab in the side panel (opens with the terminal): type each answer on its line and press Enter. Answers: your folder (pwd), 3, R-14, 03:05. A wrong one shows a hint. `drill` prints the current question.
+- Each answer ticks the Tasks entry; R-14 and 03:05 go into Notes. Then the supervisor → the letter (P1) → the station at 06:52.
+
+- [ ] A wrong answer prints a hint; `drill` repeats the question.
+- [ ] The torch is gone after the drill; the station starts with an empty bag.
+
+## Tasks: steps and status
+
+- Each task opens to show its steps (click its title to open / close; open tasks start open, finished ones closed).
+- Dots: **green** done, **yellow** pending; the current step glows yellow. The count (e.g. 4/8) is on the right.
+- The drill's question is pinned on top of the terminal (`clear` can't remove it); it changes as soon as an answer is accepted.

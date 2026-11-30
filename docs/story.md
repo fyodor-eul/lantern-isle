@@ -13,6 +13,21 @@ A dark, quiet story in two parts, set in a country where everything is watched. 
 
 ---
 
+
+> **Puzzle rule (phones):** on a phone held upright the terminal is about **50 columns** wide. Write puzzle files and command output to fit: short log lines, short file names, no wide tables. Anything wider wraps and gets hard to read.
+
+
+## Trackers: work orders and field notes (decided, to build with the island chapters)
+
+Two records, kept apart on purpose:
+
+- **Work orders (his phone).** What the Ministry tells him to do, and what he reports back. Official. The Tasks tab in the side panel: current orders open, finished ones folded, each with its steps (e.g. *Investigate report 7-L/0312, Lantern Isle: identify the person responsible*). In Story 2 the player looks back at a list of orders they followed without asking.
+- **Field notes (Elias's own notebook).** What he actually notices. Private. A small grey Brightline-issue pocket notebook, *FIELD NOTES · 7-L/0312* on the cover, squared paper, small neat block handwriting (clearly not Ines's). He owns it from the start.
+  - Entries appear by themselves when he finds something, with a small "Noted." on screen. One or two factual lines in his voice; facts, never answers.
+  - Grouped by thread (03:05, the passenger lists, Rowan, Mabel's old core); later a page of people he has met.
+  - The opening already fills the first page: the ticket to Saltgate, Ines in the alley ("The island isn't—"), the light on the far cliff at 03:05. The alley entry is the one he denied on the phone ("Any contact to report? None.").
+- **Ines's notebook** stays hers: he carries it and reads it, but never writes in it.
+
 ## Contents
 
 1. [Premise](#premise)
@@ -133,7 +148,7 @@ Back in the city, the days repeat. Then Ines disappears: her records erased, her
 > tall dark server rack cabinet, front view, rows of black rack-mounted servers with vents and small handles, blinking green status LEDs and one amber light, old cables coming out of the top, worn metal, small paper label, dark muted palette, low light, moody, subtle rim light, pixel art
 
 ### Ines
-**Role:** The previous keeper of Lantern Isle, and a Brightline technician like Elias (they trained together). In Story 1 she has simply **transferred to another department**, after filing an anomaly report about 3:05 tampering. She is present through her handover note, her logbook and her journal.
+**Role:** The previous keeper of Lantern Isle, and a Brightline technician like Elias (they trained together). In Story 1 she has been **transferred to Department 4-C**, after filing an anomaly report about 3:05 tampering. On her last night, waiting in Saltgate for the first train out, she meets Elias secretly in the alley (always a silhouette) and gives him the lighthouse keys and her notebook. After that she is present only through her handover note, her logbook and her journal.
 
 **Appearance:** A young woman in her late twenties. On duty she wears the **Brightline uniform**, the same as the keeper's: a long black coat worn open over a white shirt and black tie, and a white armband. Underneath, and in the old photo on the cork board, she dresses like someone from an older Britain. Long copper-orange hair pinned up in a loose, messy bun, with strands always escaping. Freckles. Round wire-rimmed spectacles. A cream high-collared blouse with a small brooch, a knitted Fair Isle cardigan with too many pockets, a long brown tweed skirt, lace-up brogues, and a wool scarf against the sea wind. Ink-stained fingers from writing everything by hand. She looks clever, practical and a little out of her time, rather than polished. Her orange hair is the warmest colour in the game, the same colour as the lantern's light.
 
@@ -568,6 +583,26 @@ Order: **title → cold open → Lantern Isle → the assignment → playable: C
 > *For forty years, nothing went wrong.*
 > *This spring, everything started to. And Brightline announced Upgrade Day.*
 
+## Playable: The drill (Relay Hall 7, the day before)
+
+**Summary:** The tutorial, inside the story. Elias's yearly recertification drill in Relay Hall 7 after hours (the same hall Story 2 shows full of technicians). It teaches walking, signs and **[I]**, the bag and the hotbar, using an item, Tasks and Notes, and the first commands: `pwd`, `cd`, `ls`, `cat`. It ends with the supervisor handing him the sealed letter, which he reads at home (P1).
+
+**Who:** the **Supervisor**: in person, this once. In Story 2 he is only a voice and a face on Relay Hall 7's screen ("Forty faults in the queue. Do not read what passes through."): the player has met him.
+
+1. **Briefing** (walking in). *"Technician. Recertification. Once a year, same as everyone."* / torch from the locker, the drill folder on rack 7's tag, then the practice console. / *"The practice machine is old stock. A lighthouse relay image. Keeper account. Don't ask."* (The practice machine is Mabel's image: the shell says keeper@….)
+2. **The locker:** a Brightline torch. (Teaches: an item, the hotbar, holding it.)
+3. **Rack 7's tag:** too dark to read until he holds the torch and switches it on. *RACK 7 · DRILL FILES: /tmp/drill*. Noted.
+4. **The practice console:** the answers are found in the shell; a paper report form opens in its own tab of the side panel (Report), one line per question; he writes each answer on its line (Enter). Done: signed and stamped COMPLETE. `drill` prints the current question.
+   1. Where are you? (`pwd`)
+   2. Go to the drill folder and list it. How many files? (`cd`, `ls`: 3)
+   3. Read relay.log. Which relay failed? (`cat`: R-14)
+   4. One line is not a relay. What time is on it? (**03:05**: an unlisted login. The cold open's time, once more.)
+5. **The supervisor:** *"Four of four. Pass."* / *"The line at 03:05?"* / *"Not a relay."* / *"Drill data. Ignore it."* He hands back the torch. *"And this came for you. Sealed. From upstairs."* / *"Don't open it here."*
+
+Then P1: the letter, at home. The next morning, Central Station.
+
+*Built: the drill's files and the two commands are written into the VM at runtime (through the hidden root shell), in /tmp/drill and /usr/local/bin, and removed after the drill. Phase 4 may give the practice machine its own hostname.*
+
 ## Scene P1: The assignment
 
 **Setting:** Elias's flat in the city, evening. The wall screen lights up.
@@ -620,8 +655,12 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 19:41, rain. The ferry is suspended; the crossing is at dawn (Bram). Rooms: Saltgate station → the street (the inn on one side, the alley on the other, an officer on patrol) → the alley → The Low Tide (the inn) → Room 3 upstairs → the pier at dawn. Rain is drawn over the outdoor rooms; without the umbrella open he gets wet (the innkeeper notices).
 
 1. **The note.** On the platform an old woman presses a note into his hand: *"You dropped this."* He didn't. Pencil, no name, he knows the handwriting: *"The alley behind the fish market. Eight."*
-2. **The street.** He has to slip into the alley while the officer's back is turned. If the officer is facing him: *"You. Card."* / *"Where are you going?"* / *"The inn."* / *"The inn is that way. Off the street by nine."* and he is sent back.
-3. **The alley (Ines, a silhouette).** One lit window; a shape in front of it that wasn't there before. We never see her face (silhouette sprite, silhouette portrait).
+2. **The inn first (The Low Tide).** He has carried one small leather suitcase since Central Station, and he can't go to the alley with it; he checks in first (*"Leave the bag. I'll take it up."*). He picks it up again at 05:40 and takes it to the pier.
+   - **The register.** One night, six credits (or department business). His card is scanned: *GUEST LOGGED · ELIAS · 7-L/0312 · ROOM 3*. *"And the book. Paper. They like both."* He signs *"under a column of names nobody will ever read. Somebody will."* Even here, Brightline keeps count.
+   - **The call.** His phone rings, no number. *"Technician. You've arrived."* The new keeper, Tobias, is already on the island. *"If anyone approaches you, about the island or the keeper, you report it. Tonight."* / *"Understood."* / *"Always on."* (So when Ines's first words are *"Is your phone off?"*, the player knows why.)
+   - The old man and the dock worker barely look up yet.
+3. **The street.** He has to slip into the alley while the officer's back is turned. If the officer is facing him: *"You. Card."* / *"Where are you going?"* / *"The inn."* / *"The inn is that way. Off the street by nine."* and he is sent back.
+4. **The alley (Ines, a silhouette).** One lit window; a shape in front of it that wasn't there before. We never see her face (silhouette sprite, silhouette portrait).
    - *"Is your phone off?"* He switches it off and shows her. *"Good. Hello, Elias."*
    - *"They sent you. Of course they sent you. You were always the one who finished things."*
    - She gives him the **lighthouse keys** (*the big one is the lamp room; the small one, she never found the door*) and **her notebook**: *"The book is mine. Not the report. Mine."*
@@ -630,8 +669,11 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
    - *"The new keeper. Tobias. Be kind to him. He thinks it's an honour."* / She leaves on the first train, Department 4-C. *"Nobody will tell me what 4-C does."*
    - *"Do you still do what they tell you, Elias?"* He doesn't answer. She nods, as if he had. *"Wait a minute before you go. Then walk the other way."* When he looks again, the alley is empty.
    - (Story 2: this is the last time anyone sees her.)
-4. **The inn.** One night, six credits (or department business). Room 3. He sleeps in his coat. 05:40: *"Her train left ten minutes ago."*
-5. **The pier** at dawn → the crossing (P2).
+5. **Back to the inn.**
+   - **The message.** He switches his phone back on. One message, waiting: *BRIGHTLINE · 7-L/0312: CONFIRM ARRIVAL: SALTGATE. ANY CONTACT TO REPORT?* The only answer is **"None."** The player heard the order an hour ago: his first lie to the Ministry. *"NOTED. CROSSING 06:00. ALWAYS ON."* (Esc puts the phone away; it asks again next time he walks in.)
+   - **Small talk.** Now the regulars talk. The old man: the ferry's off, *"Only Bram goes across in this"*, *"Their clock stopped again, I hear. Third time this spring."* The dock worker: *"Nobody from over there comes across anymore. Not since the forms."*
+   - **Room 3, 03:05.** He sleeps in his coat and wakes at 03:04, not knowing why. From the window: black water, the island, the lighthouse dark. Then a small white light on the far cliff, half a second, gone. *"The weather station. Dead for years, she wrote."* He's seen 03:05 with his own eyes before he's crossed. Back to bed; 05:40: *"Her train left ten minutes ago."*
+6. **The pier** at dawn → the crossing (P2).
 
 **Ines's notebook** (readable, her handwriting): 03:05 again, half an hour, then gone, *"a login from the weather station, which has been dead for years. Not weather. Not the cable."*; *"it only comes on the nights the passenger list goes in"*; *"someone on this island knows the relay better than I do"*; filed the anomaly report, *"kept this one"*; moved to 4-C; *"the lantern sticks in the cold, hit it twice, gently"*; *"the small key: I never found the door."* The last page is torn out.
 
@@ -687,6 +729,8 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 
 > **Elias:** "Ines left recently?"
 > **Marta:** "Transferred. Packed one bag and got on the boat. Didn't even say goodbye properly. Not like her."
+
+> *(He saw her last night. He doesn't say so. The player knows he's keeping the alley to himself.)*
 
 > **Rowan:** "Let me carry that! I'm Rowan, I help at the post office. If you need anything, *anything*, come find me."
 > **Elias:** "I'll remember that."
@@ -1517,6 +1561,8 @@ Most rows are fine. Some use `;` instead of `,`, and times are written both as `
 
 > *For Tobias, then, he thought. Not for him.*
 
+*(Writer's note: this echoes the alley, "Be kind to him." In Story 1 both lines read as Ines looking after the new keeper. In Story 2 they read as one warning: she knew who the Ministry would send, and told Tobias to rely on himself, not on Elias.)*
+
 > *Chapter 6 complete.*
 > *Tomorrow: the report.*
 
@@ -2244,7 +2290,7 @@ The truth behind Story 1, for the writer. The player learns most of it in Story 
 2. **March 12th:** inspectors arrive to present Upgrade Day: a sealed unit to replace Mabel, so the listening can never be interfered with. Rowan arrives the same day. The inspectors recruit him to inform, for a mainland permit. He agrees, and does the opposite.
 3. **Spring:** Rowan creates `rpost`, revives the old machine in the weather station, and installs `fogd`: every night at 3:05, five minutes before the monitor sends, it floods the copies with noise. Mabel chokes on it; the clock stops; orders double. Everyone blames her age.
 4. **The list:** when Fenna Lowe and old Pell appear on the watch list, Rowan edits them off the ferry passenger lists, so the officers waiting on the mainland don't find them, and cuts Fenna's name out of Ines's routine report. He's buying time.
-5. **Ines,** a good technician, sees the 3:05 activity and reports it, as procedure says, before she understands what it is. She has also found Mabel's old core. A week later she is transferred.
+5. **Ines,** a good technician, sees the 3:05 activity and reports it, as procedure says, before she understands what it is. She has also found Mabel's old core, and noticed the login only comes on passenger-list nights; she keeps that out of the report and in her notebook. A week later she is transferred to 4-C. On her last night she meets Elias in the Saltgate alley, gives him the keys and the notebook, and starts to warn him ("The island isn't—") but is interrupted. She leaves on the 05:30 train.
 6. **The Ministry sends Elias,** who knows exactly what Brightline is and what reports lead to. He finds Rowan, restores the listening post, and sends the report. Rowan is taken. He never comes back.
 7. **Six days later,** the readiness report is signed. Story 2 begins months later, when Ines disappears.
 
@@ -2256,7 +2302,7 @@ Left unanswered on purpose, across both stories. The writer should privately dec
 |---|---|
 | **Who is Elias, really?** | He knows what reports lead to and files them anyway. He trained with Ines. He never says where he's from. In Story 2: an ACTIVE technician record with no surname. |
 | **Is Rowan alive?** | "Never came back." Nothing else, ever. |
-| **Where is Ines?** | Transferred in Story 1; erased in Story 2. |
+| **Where is Ines?** | Transferred to 4-C in Story 1; last seen in the Saltgate alley, leaving on the first train; erased in Story 2. |
 | **What is the address that isn't on the Grid?** | `fogd` talked to it (Ch. 6). Mabel still calls it at 3:05 in Story 2's ending. |
 | **What is Mabel?** | Older than the Grid. She can run the island alone. Her lights "blink back". |
 | **Was it worth it?** | Nobody on the island says. |

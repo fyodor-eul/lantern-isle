@@ -120,7 +120,7 @@ export function playPrologue(done, { from = "P0", until = null } = {}) {
   root.id = "prologue";
   root.innerHTML = `
     <img class="bg" alt="">
-    <div class="title"><h1>LANTERN ISLE</h1><p>Press Enter</p></div>
+    <div class="title"><h1>LANTERN ISLE</h1><p>${matchMedia("(pointer: coarse)").matches ? "Tap to begin" : "Press Enter"}</p></div>
     <div class="pcard"></div>
     <div class="sheet letter"></div>
     <div class="keys">[&larr;] back &nbsp;·&nbsp; [Enter] next &nbsp;·&nbsp; [Esc] skip</div>`;
@@ -212,6 +212,7 @@ export function playPrologue(done, { from = "P0", until = null } = {}) {
     else e.stopPropagation();              // nothing else reaches the game while the cards are up
   }
   window.addEventListener("keydown", onKey, true);
+  root.addEventListener("pointerdown", (e) => { if (!finished) { e.preventDefault(); advance(); } });   // tap = Enter (phones)
 
   goScene(first);
 }

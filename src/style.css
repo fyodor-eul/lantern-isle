@@ -182,8 +182,8 @@ button:focus { outline: 1px dashed #cfe8d5; }
 #cpanel .cr.sel { background: #c8d0d6; color: #0d1013; }
 #cpanel .cr.dim { color: #5d6870; }
 #cpanel .cr.sel.dim { background: #5d6870; color: #0d1013; }
-#cpanel .cf { padding: 8px 14px 0; margin-top: 6px; border-top: 1px solid #262c32; color: #9fb0bb; min-height: 1.6em; white-space: pre-wrap; }
-#cpanel .ck { padding: 6px 14px 0; color: #5d6870; font-size: 12px; }
+#cpanel .cf, #bagdock .cf { padding: 8px 14px 0; margin-top: 6px; border-top: 1px solid #262c32; color: #9fb0bb; min-height: 1.6em; white-space: pre-wrap; }
+#cpanel .ck, #bagdock .ck { padding: 6px 14px 0; color: #5d6870; font-size: 12px; }
 
 /* ================= The Brightline Times (newspaper) =================
    old-press look: yellowed sheet, blackletter masthead between double rules, dense justified columns,
@@ -198,66 +198,66 @@ button:focus { outline: 1px dashed #cfe8d5; }
 #newspaper .np-sheet {
   position: relative; width: min(880px, 94vw); max-height: 92vh; overflow: hidden; box-sizing: border-box; padding: 26px 34px 18px;
   font-family: "IM Fell English", Georgia, serif; font-size: 13px; line-height: 1.32;
-  background-color: #d4c393;                       /* old newsprint, gone yellow-brown */
-  box-shadow: inset 0 0 80px rgba(96, 62, 22, 0.55), inset 0 0 14px rgba(80, 50, 16, 0.5);
+  background-color: #767a77;                       /* old newsprint, gone grey in the damp */
+  box-shadow: inset 0 0 90px rgba(24, 30, 34, 0.62), inset 0 0 14px rgba(18, 22, 26, 0.6);
 }
 /* fold creases: one down the middle, one across (light ridge + dark valley) */
 #newspaper .np-sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background:
-    linear-gradient(90deg, transparent calc(50% - 7px), rgba(255, 246, 220, 0.0) calc(50% - 3px), rgba(70, 44, 14, 0.30) 50%, rgba(70, 44, 14, 0.10) calc(50% + 3px), transparent calc(50% + 9px)),
-    linear-gradient(0deg, transparent calc(47% - 6px), rgba(70, 44, 14, 0.24) 47%, rgba(70, 44, 14, 0.08) calc(47% + 3px), transparent calc(47% + 8px)),
-    linear-gradient(90deg, transparent 49.6%, rgba(255, 248, 225, 0.35) 49.8%, transparent 50.2%); }
+    linear-gradient(90deg, transparent calc(50% - 7px), rgba(220, 230, 232, 0.0) calc(50% - 3px), rgba(26, 32, 36, 0.30) 50%, rgba(26, 32, 36, 0.10) calc(50% + 3px), transparent calc(50% + 9px)),
+    linear-gradient(0deg, transparent calc(47% - 6px), rgba(26, 32, 36, 0.24) 47%, rgba(26, 32, 36, 0.08) calc(47% + 3px), transparent calc(47% + 8px)),
+    linear-gradient(90deg, transparent 49.6%, rgba(214, 224, 226, 0.28) 49.8%, transparent 50.2%); }
 /* worn print: faded brown-black ink, a little bleed, slightly uneven */
-#newspaper .np-ink { color: #32241a; filter: url(#np-rough); opacity: 0.9;
-  text-shadow: 0 0 0.7px rgba(50, 36, 26, 0.75), 0.3px 0.2px 0 rgba(50, 36, 26, 0.25); }
+#newspaper .np-ink { color: #191d20; filter: url(#np-rough); opacity: 0.9;
+  text-shadow: 0 0 0.7px rgba(22, 26, 30, 0.75), 0.3px 0.2px 0 rgba(22, 26, 30, 0.25); }
 
 #newspaper .np-mast { display: grid; grid-template-columns: 110px 1fr 110px; align-items: center; gap: 12px;
-  border-top: 4px double #2b2116; border-bottom: 1px solid #2b2116; padding: 6px 0 2px; }
+  border-top: 4px double #1c2124; border-bottom: 1px solid #1c2124; padding: 6px 0 2px; }
 #newspaper .np-mast h1 { margin: 0; text-align: center; font-family: "UnifrakturMaguntia", "IM Fell English", serif;
-  font-weight: 400; font-size: 58px; line-height: 1; letter-spacing: 0.5px; color: #24190f;
-  text-shadow: 0 0 1px rgba(36, 25, 15, 0.6); }
-#newspaper .np-ear { border: 1px solid #2b2116; outline: 1px solid #2b2116; outline-offset: 2px; padding: 4px 6px;
+  font-weight: 400; font-size: 58px; line-height: 1; letter-spacing: 0.5px; color: #111417;
+  text-shadow: 0 0 1px rgba(16, 19, 22, 0.6); }
+#newspaper .np-ear { border: 1px solid #1c2124; outline: 1px solid #1c2124; outline-offset: 2px; padding: 4px 6px;
   font-family: "IM Fell English SC", serif; font-size: 11px; text-align: center; line-height: 1.2; }
-#newspaper .np-dateline { display: flex; justify-content: space-between; border-bottom: 4px double #2b2116;
+#newspaper .np-dateline { display: flex; justify-content: space-between; border-bottom: 4px double #1c2124;
   padding: 3px 2px; font-family: "IM Fell English SC", serif; font-size: 12px; letter-spacing: 1px; }
 #newspaper .np-kicker { text-align: center; font-style: italic; font-size: 12px; margin-top: 8px; }
 #newspaper .np-head { margin: 2px 0 2px; text-align: center; font-family: "IM Fell English SC", serif; font-weight: 400;
-  font-size: 40px; line-height: 1.02; letter-spacing: 0.5px; color: #1f150c; }
+  font-size: 40px; line-height: 1.02; letter-spacing: 0.5px; color: #121518; }
 #newspaper .np-deck { text-align: center; font-style: italic; font-size: 16px; padding-bottom: 8px;
-  border-bottom: 1px solid #2b2116; margin-bottom: 10px; }
+  border-bottom: 1px solid #1c2124; margin-bottom: 10px; }
 
 #newspaper .np-body { display: grid; grid-template-columns: 1fr; gap: 16px; }
 #newspaper .np-body.has-photo { grid-template-columns: 300px 1fr; }
-#newspaper .np-lead { column-count: 2; column-gap: 18px; column-rule: 1px solid rgba(43, 33, 22, 0.55); text-align: justify; hyphens: auto; }
+#newspaper .np-lead { column-count: 2; column-gap: 18px; column-rule: 1px solid rgba(26, 31, 35, 0.55); text-align: justify; hyphens: auto; }
 #newspaper .np-body:not(.has-photo) .np-lead { column-count: 3; }
 #newspaper .np-lead p { margin: 0 0 6px; }
 #newspaper .np-lead p:first-child::first-letter { float: left; font-family: "UnifrakturMaguntia", serif; font-size: 44px;
-  line-height: 0.85; padding: 3px 5px 0 0; color: #1f150c; }
+  line-height: 0.85; padding: 3px 5px 0 0; color: #121518; }
 
 #newspaper .np-photo { margin: 0; }
-#newspaper .np-img { height: 190px; border: 1px solid #2b2116; outline: 3px double #2b2116; outline-offset: 3px;
+#newspaper .np-img { height: 190px; border: 1px solid #1c2124; outline: 3px double #1c2124; outline-offset: 3px;
   /* placeholder: a sepia halftone wash until a photo is dropped in */
-  background: radial-gradient(circle, rgba(40, 28, 16, 0.55) 0.9px, transparent 1.2px) 0 0 / 4px 4px,
-              linear-gradient(160deg, #b9a477 0%, #8d7650 55%, #5f4d32 100%);
+  background: radial-gradient(circle, rgba(18, 22, 26, 0.55) 0.9px, transparent 1.2px) 0 0 / 4px 4px,
+              linear-gradient(160deg, #8e9592 0%, #646b69 55%, #3c4241 100%);
   overflow: hidden; }
 #newspaper .np-img img { width: 100%; height: 100%; object-fit: cover; display: block;
   filter: grayscale(1) sepia(0.9) contrast(0.95) brightness(0.98) blur(0.3px); mix-blend-mode: multiply; opacity: 0.85; }
 #newspaper .np-photo figcaption { margin-top: 8px; font-style: italic; font-size: 11.5px; text-align: center; }
 
 #newspaper .np-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0;
-  margin-top: 10px; border-top: 4px double #2b2116; padding-top: 8px; }
-#newspaper .np-cols > * { padding: 0 12px; border-left: 1px solid rgba(43, 33, 22, 0.55); text-align: justify; }
+  margin-top: 10px; border-top: 4px double #1c2124; padding-top: 8px; }
+#newspaper .np-cols > * { padding: 0 12px; border-left: 1px solid rgba(26, 31, 35, 0.55); text-align: justify; }
 #newspaper .np-cols > *:first-child { border-left: none; padding-left: 0; }
 #newspaper .np-cols h3 { margin: 0 0 4px; font-family: "IM Fell English SC", serif; font-weight: 400; font-size: 15px;
-  line-height: 1.1; text-align: center; border-bottom: 1px solid #2b2116; padding-bottom: 3px; }
+  line-height: 1.1; text-align: center; border-bottom: 1px solid #1c2124; padding-bottom: 3px; }
 #newspaper .np-cols p { margin: 0; }
-#newspaper .np-notices { border: 1px solid #2b2116 !important; outline: 1px solid #2b2116; outline-offset: 2px;
+#newspaper .np-notices { border: 1px solid #1c2124 !important; outline: 1px solid #1c2124; outline-offset: 2px;
   padding: 6px 10px !important; margin-left: 8px; }
 #newspaper .np-notices h4 { margin: 0 0 4px; text-align: center; font-family: "UnifrakturMaguntia", serif; font-weight: 400; font-size: 18px; }
 #newspaper .np-notices p { margin: 0 0 4px; font-size: 12px; text-align: left; }
-#newspaper .np-redact { background: #1d150d; color: transparent; letter-spacing: -1px; }
+#newspaper .np-redact { background: #0f1214; color: transparent; letter-spacing: -1px; }
 #newspaper .np-foot { display: grid; grid-template-columns: 1fr auto 1fr; margin-top: 10px; padding-top: 4px;
-  border-top: 1px solid rgba(43, 33, 22, 0.5); font-style: italic; font-size: 11px; color: #5a4630; }
+  border-top: 1px solid rgba(26, 31, 35, 0.5); font-style: italic; font-size: 11px; color: #3c4446; }
 #newspaper .np-foot > :last-child { text-align: right; }
 
 /* ================= Ines's notebook: lined page, her handwriting ================= */
@@ -281,18 +281,403 @@ button:focus { outline: 1px dashed #cfe8d5; }
 
 /* ================= the bag (I): hotbar strip + a grid of everything he owns ================= */
 #cpanel.bag { width: 560px; }
-#cpanel .bag-bar { display: flex; gap: 4px; padding: 6px 14px 10px; border-bottom: 1px solid #262c32; }
-#cpanel .bag-slot { position: relative; width: 40px; height: 40px; border: 1px solid #3a4148; background: #0b0d10;
+#cpanel .bag-bar, #bagdock .bag-bar { display: flex; gap: 4px; padding: 6px 14px 10px; border-bottom: 1px solid #262c32; }
+#cpanel .bag-slot, #bagdock .bag-slot { position: relative; width: 40px; height: 40px; border: 1px solid #3a4148; background: #0b0d10;
   display: flex; align-items: center; justify-content: center; }
-#cpanel .bag-slot.held { border-color: #d9c08a; }
-#cpanel .bag-slot b { position: absolute; left: 3px; top: 0; font-size: 10px; font-weight: 400; color: #5d6870; }
-#cpanel .bag-slot img, #cpanel .bag-cell img { width: 27px; height: 27px; image-rendering: pixelated; }
-#cpanel .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 14px 4px; min-height: 90px; }
-#cpanel .bag-cell { position: relative; height: 74px; border: 1px solid #262c32; background: #101317;
+#cpanel .bag-slot.held, #bagdock .bag-slot.held { border-color: #d9c08a; }
+#cpanel .bag-slot b, #bagdock .bag-slot b { position: absolute; left: 3px; top: 0; font-size: 10px; font-weight: 400; color: #5d6870; }
+#cpanel .bag-slot img, #cpanel .bag-cell img, #bagdock .bag-slot img, #bagdock .bag-cell img { width: 27px; height: 27px; image-rendering: pixelated; }
+#cpanel .bag-grid, #bagdock .bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 14px 4px; min-height: 90px; }
+#cpanel .bag-cell, #bagdock .bag-cell { position: relative; height: 74px; border: 1px solid #262c32; background: #101317;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-#cpanel .bag-cell.sel { border-color: #c8d0d6; background: #1a1f24; }
-#cpanel .bag-name { font-size: 11px; line-height: 1.2; text-align: center; padding: 0 3px; color: #9fb0bb; }
-#cpanel .bag-cell.sel .bag-name { color: #e3e8ec; }
-#cpanel .bag-n { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #c8d0d6; }
-#cpanel .bag-k { position: absolute; left: 4px; top: 1px; font-size: 10px; color: #d9c08a; }
-#cpanel .bag-empty { grid-column: 1 / -1; color: #5d6870; padding: 20px 0; text-align: center; }
+#cpanel .bag-cell.sel, #bagdock .bag-cell.sel { border-color: #c8d0d6; background: #1a1f24; }
+#cpanel .bag-name, #bagdock .bag-name { font-size: 11px; line-height: 1.2; text-align: center; padding: 0 3px; color: #9fb0bb; }
+#cpanel .bag-cell.sel .bag-name, #bagdock .bag-cell.sel .bag-name { color: #e3e8ec; }
+#cpanel .bag-n, #bagdock .bag-n { position: absolute; right: 4px; bottom: 2px; font-size: 11px; color: #c8d0d6; }
+#cpanel .bag-k, #bagdock .bag-k { position: absolute; left: 4px; top: 1px; font-size: 10px; color: #d9c08a; }
+#cpanel .bag-empty, #bagdock .bag-empty { grid-column: 1 / -1; color: #5d6870; padding: 20px 0; text-align: center; }
+
+/* phones: the test button, and a note to turn the phone sideways */
+#vmtest { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 100; padding: 10px 16px;
+  font: 14px monospace; color: #d9c08a; background: #0b0d10; border: 1px solid #d9c08a; }
+#rotate { display: none; }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  #rotate { display: flex; position: fixed; inset: 0; z-index: 200; align-items: center; justify-content: center;
+    background: #000; color: #c8d0d6; font: 15px monospace; letter-spacing: 1px; }
+}
+
+/* --- phones, portrait: the picture on top, text and controls below (touch.js) --------------- */
+#mbar, #mkeys { display: none; }
+body.mobile { --gh: 56.25vw; margin: 0; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+body.mobile #game { inset: auto; top: 0; left: 0; right: 0; height: var(--gh); }
+body.mobile #help { display: none; }
+body.mobile #mbar { display: flex; flex-direction: column; position: fixed; top: var(--gh); left: 0; right: 0; bottom: 0;
+  background: #07090b; font-family: monospace; color: #c8d0d6; }
+#mtext { flex: 1; overflow: auto; padding: 12px 14px 6px; font-size: 15px; line-height: 1.4; }
+#mtext .obj { color: #d9c08a; }
+#mtext .obj::after { content: attr(data-clock); display: block; margin-top: 4px; font-size: 12px; color: #5d6870; }
+#mtext .note { margin-top: 10px; color: #c8d0d6; }
+#mhot { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; padding: 6px 8px; }
+#mhot button { position: relative; aspect-ratio: 1; background: #0b0d10; border: 1px solid #3a4148; padding: 0; }
+#mhot button.held { border-color: #d9c08a; }
+#mhot img { width: 70%; height: 70%; image-rendering: pixelated; }
+#mhot b { position: absolute; left: 2px; top: 0; font: 9px monospace; color: #5d6870; }
+#mhot i { position: absolute; right: 2px; bottom: 0; font: 10px monospace; font-style: normal; color: #c8d0d6; }
+#mpad { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); }
+#mpad button { background: #0f1215; color: #c8d0d6; border: 1px solid #3a4148; border-radius: 14px; font: 20px monospace; padding: 0; }
+#mpad .walk { display: flex; gap: 10px; }
+#mpad .walk button { width: 70px; height: 112px; font-size: 28px; }          /* big: you hold these */
+#mpad .acts { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: 52px 52px; gap: 8px; }
+#mpad .acts button[data-key="i,73"] { grid-row: span 2; font-size: 26px; color: #d9c08a; }   /* interact: the big one */
+#mpad .acts button[data-key=" ,32"] { grid-column: span 2; }                                    /* jump: wide, under E and ✕ */
+#mpad button.on, #mpad button:active, #mhot button:active, #mkeys button:active { background: #1a1f24; }
+/* story box, shop / bag / phone lists: in the space under the picture, above the buttons */
+body.mobile #dialog { top: calc(var(--gh) + 8px); bottom: auto; left: 8px; right: 8px; width: auto; max-width: none;
+  transform: none; box-sizing: border-box; max-height: calc(100vh - var(--gh) - 180px); overflow: auto; z-index: 30; }
+body.mobile #cpanel { top: calc(var(--gh) + 4px); left: 4px; right: 4px; bottom: calc(142px + env(safe-area-inset-bottom)); width: auto; min-width: 0; max-width: none; transform: none;
+  overflow: auto; box-sizing: border-box; font-size: 13px; }
+body.mobile #cpanel .cr { padding-top: 8px; padding-bottom: 8px; }
+body.mobile #cpanel .ck { display: none; }
+body.mobile #cpanel .bag-grid { grid-template-columns: repeat(4, 1fr); }
+body.mobile #cpanel .bag-bar { display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px; padding: 8px 10px; }
+body.mobile #cpanel .bag-slot { width: auto; height: auto; aspect-ratio: 1; }
+body.mobile #cpanel .bag-cell { height: 62px; }
+#cpanel .cf .tip, #bagdock .cf .tip { display: none; }
+body.mobile #cpanel .cf .tip { display: block; margin-top: 8px; color: #5d6870; font-size: 12px; }
+/* the story cards: the picture in the top band, the text under it */
+body.mobile #prologue .bg { height: var(--gh); }
+body.mobile #prologue .title { top: 6vw; }
+body.mobile #prologue .title h1 { font-size: 22px; }
+body.mobile #prologue .title p { font-size: 12px; }
+body.mobile #prologue .pcard { top: calc(var(--gh) + 20px); bottom: auto; width: 92vw; }
+body.mobile #prologue .keys { display: none; }
+/* Mabel: the whole width, as tall as the keyboard allows; extra keys just above the keyboard */
+body.mobile #terminal-panel { left: 0; right: 0; top: 0; transform: none; width: auto; border-radius: 0; padding: 6px 6px 0;
+  box-sizing: border-box; display: flex; flex-direction: column; z-index: 60; }
+body.mobile #terminal-panel.hidden { display: none; }
+body.mobile #terminal-panel .crt-screen { flex: 1; padding: 6px; border-radius: 6px; }
+body.mobile #terminal-panel .crt-bottom { display: none; }
+body.mobile.typing #mkeys { display: flex; position: fixed; left: 0; right: 0; height: 44px; z-index: 61; gap: 3px;
+  padding: 4px; box-sizing: border-box; background: #15171a; overflow-x: auto; }
+#mkeys button { flex: 1 0 auto; min-width: 34px; background: #26292e; color: #e6e6e6; border: none; border-radius: 6px; font: 14px monospace; }
+body.mobile.typing #mbar { display: none; }
+#mpad .acts button[data-key=" ,32"] { font-size: 15px; }
+
+/* phones: the newspaper as one readable column that scrolls (tap = next page; ✕ / Esc closes) */
+body.mobile #newspaper { align-items: flex-start; padding-top: 10px; }
+body.mobile #newspaper .np-wrap { transform: none; }
+body.mobile #newspaper .np-sheet { width: 96vw; max-height: 94vh; overflow-y: auto; padding: 16px 16px 14px;
+  font-size: 15px; line-height: 1.4; -webkit-overflow-scrolling: touch; }
+body.mobile #newspaper .np-mast { grid-template-columns: 1fr 1fr; gap: 6px; }
+body.mobile #newspaper .np-mast h1 { grid-column: 1 / -1; order: -1; font-size: 40px; }
+body.mobile #newspaper .np-ear { font-size: 10px; padding: 3px 4px; }
+body.mobile #newspaper .np-dateline { flex-wrap: wrap; gap: 2px 10px; font-size: 11px; letter-spacing: 0.5px; }
+body.mobile #newspaper .np-head { font-size: 28px; }
+body.mobile #newspaper .np-deck { font-size: 15px; }
+body.mobile #newspaper .np-body, body.mobile #newspaper .np-body.has-photo { grid-template-columns: 1fr; }
+body.mobile #newspaper .np-lead, body.mobile #newspaper .np-body:not(.has-photo) .np-lead { column-count: 1; }
+body.mobile #newspaper .np-img { height: 150px; }
+body.mobile #newspaper .np-cols { grid-template-columns: 1fr; }
+body.mobile #newspaper .np-cols > * { border-left: none; padding: 10px 0 0; border-top: 1px solid rgba(26, 31, 35, 0.55); }
+body.mobile #newspaper .np-cols > *:first-child { border-top: none; padding-top: 0; }
+
+/* the action button on the chosen row (Buy, Send, Hold): phones only; the keyboard does this on desktop */
+#cpanel .ca, #bagdock .ca { display: none; }
+body.mobile #cpanel .ca { display: inline-block; margin-left: 12px; padding: 6px 12px; font: 14px monospace;
+  background: #d9c08a; color: #0d1013; border: none; border-radius: 6px; vertical-align: middle; }
+body.mobile #cpanel .cr { align-items: center; }
+body.mobile #cpanel .cr.sel { background: #1a1f24; color: #e3e8ec; }
+body.mobile #cpanel .cf .ca { display: block; margin: 12px 0 0; padding: 10px 14px; }
+
+/* ================= his phone: work orders (a list panel) ================= */
+#cpanel.orders { width: 560px; }
+#cpanel.orders .cr { white-space: normal; }
+#cpanel.orders .cr > span:first-child { white-space: pre-wrap; }
+#cpanel.orders .cr > span:last-child { font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+#cpanel.orders .cf { white-space: normal; line-height: 1.4; }
+
+/* ================= Elias's field notes: grey squared paper, small block handwriting ================= */
+/* opens like the phone: a panel over the game (no darkened screen), the same place and size as the work orders */
+#fieldnotes { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40; width: 560px; max-width: 94vw; }
+#fieldnotes .fn-page { width: 100%; max-height: 56vh; overflow-y: auto; box-sizing: border-box; padding: 14px 22px 12px;
+  border: 1px solid #3a4148; color: #20262c; font: 19px/25px "Patrick Hand", cursive;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 12px, rgba(60, 80, 100, 0.16) 12px 13px),
+    repeating-linear-gradient(90deg, transparent 0 12px, rgba(60, 80, 100, 0.16) 12px 13px),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 60%, rgba(30, 36, 42, 0.28) 100%),
+    #c9cdcf;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); -webkit-overflow-scrolling: touch; }
+#fieldnotes .fn-head { display: flex; justify-content: space-between; margin-bottom: 6px; padding-bottom: 4px;
+  border-bottom: 2px solid #3a4148; font: 13px/1.4 monospace; letter-spacing: 3px; color: #3a4148; }
+#fieldnotes h4 { margin: 14px 0 2px; font: 400 15px/1.3 "Patrick Hand", cursive; letter-spacing: 2px; text-transform: uppercase; color: #4a5560;
+  text-decoration: underline; text-underline-offset: 3px; }
+#fieldnotes p { margin: 0 0 6px; }
+#fieldnotes p.new::before { content: "• "; color: #a3362c; }
+#fieldnotes .fn-foot { margin-top: 12px; text-align: right; font: 11px monospace; color: #5d6870; }
+body.mobile #cpanel.orders { width: auto; }
+body.mobile #fieldnotes { left: 4px; right: 4px; top: calc(var(--gh) + 4px); bottom: calc(142px + env(safe-area-inset-bottom));
+  width: auto; max-width: none; transform: none; }
+body.mobile #fieldnotes .fn-page { height: 100%; max-height: none; font-size: 17px; line-height: 23px; padding: 12px 16px 10px; }
+
+/* ================= laptops and desktops: the panels grow with the game picture =================
+   --ui is set from the picture's width (main.js, fitUI): 1 for a small window, about 1.5 on a 1440 px screen, 2 at most.
+   Phones have their own layout (body.mobile) and don't use it. */
+:root { --ui: 1; }
+body:not(.mobile) #cpanel, body:not(.mobile) #fieldnotes { transform: translate(-50%, -50%) scale(var(--ui)); }
+body:not(.mobile) #dialog { transform: translateX(-50%) scale(min(var(--ui), 1.25)); transform-origin: 50% 100%; bottom: calc(32px * var(--ui)); }
+body:not(.mobile) #help { font-size: calc(11px * var(--ui)); left: calc(12px * var(--ui)); }
+body:not(.mobile) #terminal-panel { transform: translate(-50%, -50%) scale(min(var(--ui), 1.25)); }
+body:not(.mobile) #notebook .nb-page, body:not(.mobile) #newspaper .np-wrap { zoom: min(var(--ui), 1.3); }
+#help.nofit { display: none; }
+
+/* ================= the side drawer (drawer.js): work orders | field notes =================
+   laptop: slides in from the right over the game; phone: the space under the picture */
+#drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 35; width: calc(300px * var(--ui)); max-width: 42vw;
+  display: flex; flex-direction: column; box-sizing: border-box; background: rgba(13, 16, 19, 0.96); border-left: 1px solid #3a4148;
+  color: #c8d0d6; font: calc(13px * var(--ui))/1.5 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  transform: translateX(105%); transition: transform 0.18s ease-out; box-shadow: -10px 0 30px rgba(0, 0, 0, 0.45); }
+#drawer.open { transform: none; }
+#drawer .dw-tabs { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; border-bottom: 1px solid #262c32; }
+#drawer .dw-tabs button { font: inherit; color: #8fa1ad; background: none; border: 1px solid transparent; border-bottom: none;
+  padding: 4px 10px 6px; cursor: pointer; letter-spacing: 0.06em; }
+#drawer .dw-tabs button.on { color: #e3e8ec; background: #161a1e; border-color: #3a4148; }
+#drawer .dw-meta { margin-left: auto; color: #5d6870; font-size: 0.85em; }
+#drawer .dw-tabs .dw-x { margin-left: 6px; padding: 4px 8px 6px; }
+#drawer .dw-body { flex: 1; overflow-y: auto; padding: 8px 0; -webkit-overflow-scrolling: touch; }
+#drawer .dw-foot { padding: 6px 12px 8px; border-top: 1px solid #262c32; color: #5d6870; font-size: 0.8em; }
+#drawer .dw-o { padding: 6px 12px; border-bottom: 1px solid #161a1e; cursor: pointer; }
+#drawer .dw-o .t { display: flex; justify-content: space-between; gap: 10px; }
+#drawer .dw-o .st { font-size: 0.78em; letter-spacing: 0.08em; color: #5d6870; white-space: nowrap; padding-top: 0.15em; }
+#drawer .dw-o.open { color: #e3e8ec; background: #161a1e; }
+#drawer .dw-o.open .st { color: #d9c08a; }
+#drawer .dw-o.done, #drawer .dw-o.reported { color: #6d7a83; }
+#drawer .dw-o .d { margin-top: 4px; color: #9aa7b0; font-size: 0.9em; }
+#drawer .fn-paper { margin: 0 8px; padding: 10px 14px 12px; color: #20262c; font: calc(17px * var(--ui))/1.35 "Patrick Hand", cursive;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 12px, rgba(60, 80, 100, 0.16) 12px 13px),
+    repeating-linear-gradient(90deg, transparent 0 12px, rgba(60, 80, 100, 0.16) 12px 13px), #c9cdcf; }
+#drawer .fn-head { display: flex; justify-content: space-between; margin-bottom: 4px; padding-bottom: 3px; border-bottom: 2px solid #3a4148;
+  font: 0.65em/1.4 monospace; letter-spacing: 3px; color: #3a4148; }
+#drawer h4 { margin: 10px 0 2px; font: 400 0.8em/1.3 "Patrick Hand", cursive; letter-spacing: 2px; text-transform: uppercase; color: #4a5560;
+  text-decoration: underline; text-underline-offset: 3px; }
+#drawer p { margin: 0 0 5px; }
+#drawer p.new::before { content: "• "; color: #a3362c; }
+body.mobile #drawer { top: calc(var(--gh) + 4px); left: 4px; right: 4px; bottom: calc(196px + env(safe-area-inset-bottom)); width: auto; max-width: none;
+  font-size: 14px; transform: none; transition: none; display: none; border: 1px solid #3a4148; box-shadow: none; }
+body.mobile #drawer.open { display: flex; }
+body.mobile #drawer .fn-paper { font-size: 17px; }
+body.mobile #drawer .dw-tabs .dw-x { display: none; }
+#drawer button:focus { outline: none; }
+
+
+/* ================= laptops: docked like VS Code =================
+   the game is the "editor"; Orders | Notes is a sidebar on the right; Inventory | Terminal is a panel at the bottom.
+   Open panels take their own space and the game area shrinks (main.js sets body.dock-right / body.dock-bottom). */
+:root { --sw: 0px; --bh: 0px; }
+body.dock-left { --sw: min(calc(300px * var(--ui)), 34vw); }
+body.dock-bottom { --bh: 42vh; }
+body:not(.mobile) #game { inset: auto; top: 0; left: 0; right: var(--sw); bottom: var(--bh); overflow: hidden; }
+body.dock-bottom #help { display: none; }
+/* the right sidebar */
+body:not(.mobile) #drawer { left: auto; right: 0; width: var(--sw); max-width: none; transform: none; transition: none; display: none; box-shadow: none;
+  background: #0d1013; border-left: 1px solid #3a4148; border-right: none; }
+body:not(.mobile).dock-left #drawer { display: flex; }
+/* the bottom panel: a tab bar, then Inventory or Terminal underneath it */
+#bpanel { display: none; }
+body:not(.mobile).dock-bottom #bpanel { display: flex; position: fixed; left: 0; right: var(--sw); bottom: calc(var(--bh) - 34px); height: 34px; z-index: 52;
+  align-items: stretch; gap: 2px; padding: 0 10px; box-sizing: border-box; background: #0d1013; border-top: 1px solid #2a3036;
+  font: calc(12px * var(--ui)) ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+#bpanel button { font: inherit; color: #8fa1ad; background: none; border: none; border-bottom: 2px solid transparent; padding: 0 12px; cursor: pointer; letter-spacing: 0.06em; }
+#bpanel button.on { color: #e3e8ec; border-bottom-color: #d9c08a; }
+#bpanel button:disabled { color: #3a4148; cursor: default; }
+#bpanel .bp-sp { flex: 1; }
+#bpanel .bp-meta { align-self: center; color: #5d6870; margin-right: 8px; }
+#bpanel button:focus { outline: none; }
+/* Inventory, docked: the bag on the left, details + Hold on the right, the 9 hotbar slots along the bottom */
+#bagdock { left: 0; right: var(--sw); top: auto; bottom: 0; height: calc(var(--bh) - 34px); width: auto; min-width: 0; max-width: none;
+  transform: none; border: none; border-radius: 0; padding: 0; overflow: auto; box-sizing: border-box; z-index: 51;
+  display: grid; grid-template-columns: 1fr minmax(240px, 34%); grid-template-rows: minmax(0, 1fr) auto auto; font-size: calc(13px * var(--ui)); }
+#bagdock .ct { display: none; }
+#bagdock .bag-grid { grid-column: 1; grid-row: 1; overflow: auto; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(calc(96px * var(--ui)), 1fr)); align-content: start; }
+#bagdock .bag-cell { height: calc(74px * var(--ui)); cursor: pointer; }
+#bagdock .bag-cell img, #bagdock .bag-slot img { width: calc(27px * var(--ui)); height: calc(27px * var(--ui)); }
+#bagdock .bag-name { font-size: calc(11px * var(--ui)); }
+#bagdock .cf { grid-column: 2; grid-row: 1; border-left: 1px solid #262c32; border-top: none; padding: 12px 16px; line-height: 1.5; overflow: auto; min-height: 0; }
+#bagdock .cf .tip { display: block; margin: 10px 0; color: #5d6870; font-size: 0.85em; }
+#bagdock .cf .ca { display: inline-block; padding: 5px 14px; font: inherit; background: #d9c08a; color: #0d1013; border: none; border-radius: 4px; cursor: pointer; }
+#bagdock .ck { grid-column: 1 / -1; grid-row: 2; padding: 4px 14px; }
+#bagdock .bag-bar { grid-column: 1 / -1; grid-row: 3; border-top: 1px solid #262c32; border-bottom: none; padding: 8px 14px 10px; background: #0a0c0e; }
+#bagdock .bag-slot { width: calc(40px * var(--ui)); height: calc(40px * var(--ui)); cursor: pointer; }
+/* Terminal, docked: full width of the bottom panel, plain (no CRT frame) */
+body:not(.mobile).dock-bottom #terminal-panel:not(.hidden) { left: 0; right: var(--sw); top: auto; bottom: 0; height: calc(var(--bh) - 34px); transform: none;
+  padding: 0; border-radius: 0; background: #000; box-shadow: none; display: flex; flex-direction: column; z-index: 51; }
+body:not(.mobile).dock-bottom #terminal-panel .crt-screen { flex: 1; border-radius: 0; box-shadow: none; padding: 8px 16px 4px; }
+body:not(.mobile).dock-bottom #terminal-panel .crt-screen::after { display: none; }
+body:not(.mobile).dock-bottom #terminal-panel .crt-bottom { display: none; }
+
+/* the docked bag (laptops): its own element, shown on the INVENTORY tab of the bottom panel */
+#bagdock { display: none; position: fixed; left: 0; right: var(--sw); bottom: 0; height: calc(var(--bh) - 34px); box-sizing: border-box; z-index: 51;
+  background: #0d1013; color: #c8d0d6; font: calc(13px * var(--ui))/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow: auto;
+  grid-template-columns: 1fr minmax(240px, 34%); grid-template-rows: minmax(0, 1fr) auto auto; }
+body:not(.mobile).dock-bottom.bt-inventory #bagdock { display: grid; }
+#bagdock.focused { box-shadow: inset 0 0 0 1px #d9c08a; }
+#bagdock .ck { color: #5d6870; font-size: 0.85em; }
+#bagdock.focused .ck { color: #d9c08a; }
+/* the TERMINAL tab away from Mabel's desk */
+#tplace { display: none; }
+body:not(.mobile).dock-bottom.bt-terminal #tplace { display: flex; position: fixed; left: 0; right: var(--sw); bottom: 0; height: calc(var(--bh) - 34px); z-index: 50;
+  align-items: center; justify-content: center; background: #000; color: #5d6870; font: calc(13px * var(--ui)) ui-monospace, Menlo, Consolas, monospace; }
+#bagdock .bag-grid { min-height: 0; overflow-y: auto; }
+
+/* the side panel: tabs at a fixed height, so a shop can open right under them (laptops) */
+#drawer .dw-tabs { height: calc(34px * var(--ui)); box-sizing: border-box; padding: 0 8px; align-items: flex-end; }
+#drawer.shop .dw-body { visibility: hidden; }
+body:not(.mobile).dock-left #cpanel:not(.bag) { left: auto; right: 0; top: calc(34px * var(--ui)); bottom: 0; width: var(--sw); min-width: 0; max-width: none;
+  transform: none; border: none; border-left: 1px solid #3a4148; overflow: auto; box-sizing: border-box; font-size: calc(13px * var(--ui)); z-index: 36; }
+body:not(.mobile).dock-left #cpanel:not(.bag) .ct { display: none; }
+body:not(.mobile).dock-left #cpanel:not(.bag) .cr { white-space: normal; flex-wrap: wrap; gap: 2px 12px; }
+body:not(.mobile).dock-left #cpanel:not(.bag) .ca { display: inline-block; margin-left: 8px; padding: 2px 10px; font: inherit; font-size: 0.85em;
+  background: #d9c08a; color: #0d1013; border: none; border-radius: 4px; cursor: pointer; }
+body:not(.mobile).dock-left #cpanel:not(.bag) .cr { cursor: pointer; }
+/* phones: the side panel stays under the picture, below a short objective line */
+body.mobile #mtext { padding-top: 8px; overflow: hidden; }          /* only its top ~70px shows: the side panel sits below it */
+body.mobile #drawer { top: calc(var(--gh) + 78px); display: flex; background: #0d1013; }
+body.mobile #drawer .dw-tabs { height: 38px; }
+
+/* drag handles between the game and the panels (laptops): drag to resize, like VS Code's sashes */
+.sash { display: none; position: fixed; z-index: 60; background: transparent; transition: background 0.15s; }
+.sash:hover, .sash.on { background: rgba(217, 192, 138, 0.45); }
+body:not(.mobile).dock-left #sash-v { display: block; top: 0; bottom: 0; right: calc(var(--sw) - 3px); width: 6px; cursor: col-resize; }
+body:not(.mobile).dock-bottom #sash-h { display: block; left: 0; right: var(--sw); bottom: calc(var(--bh) - 3px); height: 6px; cursor: row-resize; }
+body.dragging, body.dragging * { user-select: none !important; }
+body.dragging.dv, body.dragging.dv * { cursor: col-resize !important; }
+body.dragging.dh, body.dragging.dh * { cursor: row-resize !important; }
+
+/* the docked bag: smaller items */
+#bagdock .bag-grid { grid-template-columns: repeat(auto-fill, minmax(calc(64px * var(--ui)), 1fr)) !important; gap: 4px; padding: 8px 10px; }
+#bagdock .bag-cell { height: calc(50px * var(--ui)) !important; padding: 2px; }
+#bagdock .bag-cell img { width: calc(18px * var(--ui)) !important; height: calc(18px * var(--ui)) !important; }
+#bagdock .bag-name { font-size: calc(9px * var(--ui)) !important; line-height: 1.2; }
+#bagdock .bag-k, #bagdock .bag-n { font-size: calc(8px * var(--ui)); }
+#bagdock .bag-slot { width: calc(32px * var(--ui)) !important; height: calc(32px * var(--ui)) !important; }
+#bagdock .bag-slot img { width: calc(18px * var(--ui)) !important; height: calc(18px * var(--ui)) !important; }
+
+/* key caps: [I], [Enter]... in dialogue, panel hints and notes */
+kbd { display: inline-block; min-width: 1em; padding: 0 0.35em; margin: 0 0.1em; border-radius: 3px; text-align: center;
+  font: bold 0.92em/1.35 ui-monospace, Menlo, Consolas, monospace; color: #0d1013; background: #d9c08a; box-shadow: 0 1px 0 #8a7448; }
+
+/* laptops, docked: the dialogue and the puzzle note sit inside the game area (above the bottom panel, left of the side
+   panel), and every overlay is drawn above the panels */
+body:not(.mobile) #dialog { z-index: 70; left: calc((100vw - var(--sw)) / 2); bottom: calc(var(--bh) + 14px * var(--ui));
+  max-width: calc(100vw - var(--sw) - 24px); }
+body:not(.mobile) #note { z-index: 70; left: calc((100vw - var(--sw)) / 2); bottom: calc(var(--bh) + 12px); }
+#newspaper, #notebook { z-index: 70; }
+body:not(.mobile) #dialog { transform: translateX(-50%) scale(1); bottom: calc(var(--bh) + 26px); }
+/* laptops: a compact dialogue box (not scaled up with the screen) */
+body:not(.mobile) #dialog { transform: translateX(-50%); width: min(500px, calc((100vw - var(--sw)) * 0.5)); min-width: 340px;
+  padding: 12px 20px 10px; font-size: 13px; bottom: calc(var(--bh) + 30px); }
+body:not(.mobile) #dialog-who { font-size: 19px; }
+body:not(.mobile) #dialog-text { line-height: 1.45; }
+body:not(.mobile) #dialog button { font-size: 12px; }
+body:not(.mobile) #dialog-face { width: 56px; height: 56px; left: 18px; top: 14px; }
+body:not(.mobile) #dialog.with-face { padding-left: 88px; min-height: 72px; }
+
+/* Tasks: orders with their steps, status dots (green: done, yellow: pending) */
+#drawer .dw-o { cursor: default; }
+#drawer .dw-o .t { cursor: pointer; }
+#drawer .dw-o .t > span:first-child { display: flex; align-items: baseline; gap: 6px; }
+#drawer .dw-o .cv { font-weight: normal; color: #5d6870; width: 0.8em; flex: none; }
+#drawer .dw-o i { display: inline-block; flex: none; width: 0.55em; height: 0.55em; border-radius: 50%; transform: translateY(-0.05em); }
+#drawer .dw-o .dot { background: #d9c08a; }
+#drawer .dw-o.done .dot, #drawer .dw-o.reported .dot { background: #5fb36a; }
+#drawer .dw-o .n { margin-right: 8px; color: #5d6870; }
+#drawer .dw-o .d { margin-left: 1.9em; }
+#drawer .steps { list-style: none; margin: 6px 0 4px 1.9em; padding: 0; font-size: 0.92em; }
+#drawer .steps li { display: flex; align-items: baseline; gap: 7px; padding: 2px 0; color: #9aa7b0; }
+#drawer .steps li i { width: 0.5em; height: 0.5em; }
+#drawer .steps li.ok { color: #6d7a83; }
+#drawer .steps li.ok i { background: #5fb36a; }
+#drawer .steps li.todo i { border: 1px solid #d9c08a; box-sizing: border-box; }
+#drawer .steps li.now { color: #e3e8ec; }
+#drawer .steps li.now i { background: #d9c08a; box-shadow: 0 0 0 3px rgba(217, 192, 138, 0.25); }
+
+/* the question strip pinned on top of the terminal (clear can't remove it) */
+
+/* the loading bar over the terminal */
+#terminal-panel .crt-screen { position: relative; }
+#tload { display: none; position: absolute; inset: 0; z-index: 5; background: #000; align-items: center; justify-content: center;
+  flex-direction: column; gap: 10px; color: #c8d0d6; font: calc(13px * var(--ui))/1.4 ui-monospace, Menlo, Consolas, monospace; }
+#tload.on { display: flex; }
+#tload .tl-bar { width: min(360px, 70%); height: 6px; background: #1a1f24; border: 1px solid #2a3036; }
+#tload .tl-bar div { height: 100%; width: 0; background: #d9c08a; transition: width 0.2s; }
+#tload .tl-s { color: #5d6870; font-size: 0.85em; }
+
+/* Tasks: a step with an explanation opens under itself */
+#drawer .steps li.more { cursor: pointer; }
+#drawer .steps li.more:hover span { color: #e3e8ec; }
+#drawer .steps li > span { flex: 1; }
+#drawer .steps li .cv { color: #6d7a83; font-weight: normal; font-size: 0.85em; }
+#drawer .steps li.info { display: block; margin: 0 0 4px 1.15em; padding: 4px 8px; border-left: 2px solid #3a444b;
+  color: #b8c2c9; font-size: 0.95em; line-height: 1.45; white-space: pre-wrap; cursor: default; }
+#drawer .steps li.info kbd { font-size: 0.85em; white-space: nowrap; }
+/* a short bottom panel (a narrow room makes the game taller): drop the hints so the Hold / Use button stays in view */
+#bagdock { container-type: size; }
+@container (max-height: 260px) {
+  #bagdock .cf .tip, #bagdock .ck { display: none; }
+  #bagdock .cf { padding-top: 8px; }
+  #bagdock .cf .ca { display: block; width: fit-content; margin-top: 8px; }
+}
+
+
+/* The drill's report form (Report tab): a sheet of cheap office paper. Typed in Special Elite, filled in by hand (Caveat,
+   blue-black ink), with a faint fold, punched holes, and a red stamp when it's complete. */
+#drawer .rp-paper { position: relative; margin: 4px 10px 14px; padding: 16px 18px 14px 30px; color: #2a2a26;
+  font: calc(13px * var(--ui))/1.45 "Special Elite", "Courier New", monospace;
+  background:
+    linear-gradient(180deg, transparent 49.6%, rgba(0,0,0,0.05) 50%, rgba(255,255,255,0.25) 50.4%, transparent 51%),   /* the fold */
+    radial-gradient(circle at 12px 18%, #0d1013 4px, transparent 4.5px),                                                    /* punched holes */
+    radial-gradient(circle at 12px 82%, #0d1013 4px, transparent 4.5px),
+    radial-gradient(120% 80% at 70% 0%, rgba(255,255,255,0.35), transparent 60%),
+    linear-gradient(170deg, #e8e3d3 0%, #ddd6c3 60%, #d3cbb5 100%);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.15) inset, 0 6px 18px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.6);
+  transform: rotate(-0.4deg); }
+#drawer .rp-paper::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.35; mix-blend-mode: multiply;
+  background: repeating-linear-gradient(90deg, rgba(120,110,90,0.05) 0 1px, transparent 1px 3px),
+              repeating-linear-gradient(0deg, rgba(120,110,90,0.04) 0 1px, transparent 1px 4px); }
+#drawer .rp-top { display: flex; justify-content: space-between; font-size: 0.78em; letter-spacing: 0.12em; color: #55524a;
+  border-bottom: 2px solid #3a3832; padding-bottom: 3px; }
+#drawer .rp-brand { font-weight: bold; color: #2a2a26; letter-spacing: 0.3em; }
+#drawer .rp-title { margin-top: 10px; font-size: 1.35em; letter-spacing: 0.04em; text-transform: uppercase; }
+#drawer .rp-sub { font-size: 0.8em; color: #6a665c; }
+#drawer .rp-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 4px; font-size: 0.9em; }
+#drawer .rp-meta u, #drawer .rp-sign u { text-decoration: none; border-bottom: 1px solid #55524a; padding: 0 6px; min-width: 2.5em; display: inline-block; }
+#drawer .rp-ink { font: 500 1.55em/1 "Caveat", cursive; color: #1f2d4f; letter-spacing: 0.01em; }
+#drawer .rp-meta .rp-ink, #drawer .rp-sign .rp-ink { font-size: 1.35em; }
+#drawer .rp-qs { margin: 10px 0 0; padding-left: 1.4em; }
+#drawer .rp-qs li { margin: 0 0 10px; padding-left: 2px; }
+#drawer .rp-qs li::marker { color: #3a3832; }
+#drawer .rp-q { font-size: 0.95em; }
+#drawer .rp-how { color: #7a766b; font-size: 0.85em; }
+#drawer .rp-line { position: relative; min-height: 1.9em; border-bottom: 1px dotted #6a665c; display: flex; align-items: flex-end; padding: 0 4px 1px; }
+#drawer .rp-qs li.todo .rp-q { color: #6a665c; }
+#drawer .rp-qs li.now .rp-line { border-bottom: 1px solid #1f2d4f; background: rgba(255,245,180,0.35); }
+#drawer .rp-qs li.ok .rp-line::after { content: "✓"; position: absolute; right: 2px; bottom: 0; font: 500 1.6em/1 "Caveat", cursive; color: #a3322b; }
+#drawer .rp-in { flex: 1; width: 100%; min-width: 0; border: none; background: none; outline: none; padding: 0;
+  font: 500 1.55em/1.1 "Caveat", cursive; color: #1f2d4f; caret-color: #1f2d4f; }
+#drawer .rp-in::placeholder { color: rgba(31,45,79,0.25); }
+#drawer .rp-in.bad { color: #a3322b; animation: rp-shake 0.25s; }
+@keyframes rp-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+#drawer .rp-note { margin-top: 3px; font: 500 1.2em/1.15 "Caveat", cursive; color: #a3322b; }   /* in red pencil */
+#drawer .rp-foot { margin-top: 12px; }
+#drawer .rp-help { margin: 0 0 10px; font-size: 0.8em; color: #6a665c; }
+#drawer .rp-sign { display: flex; align-items: flex-end; gap: 8px; margin-top: 8px; font-size: 0.85em; }
+#drawer .rp-sign u { flex: 1; min-height: 1.6em; }
+#drawer .rp-stamp { position: absolute; right: 22px; bottom: 74px; padding: 4px 12px 2px; border: 3px double rgba(163,50,43,0.8); color: rgba(163,50,43,0.85);
+  font: 1.5em/1 "Special Elite", monospace; letter-spacing: 0.15em; text-align: center; transform: rotate(-12deg); mix-blend-mode: multiply;
+  animation: rp-stamp 0.25s ease-out; }
+#drawer .rp-stamp small { display: block; font-size: 0.5em; letter-spacing: 0.3em; margin-top: 2px; }
+@keyframes rp-stamp { from { transform: rotate(-12deg) scale(1.6); opacity: 0; } }
+#drawer .rp-fine { margin-top: 12px; font-size: 0.65em; letter-spacing: 0.08em; color: #8a857a; text-align: center; text-transform: uppercase; }
+body.mobile #drawer .rp-paper { font-size: 13px; }
+body.mobile #drawer .rp-in { font-size: 22px; }   /* over 16px: iOS doesn't zoom in on focus */

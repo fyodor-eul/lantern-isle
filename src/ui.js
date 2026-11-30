@@ -30,7 +30,9 @@ export function createUI(term) {
     $("dialog-face").style.display = face ? "" : "none";
     if (face) $("dialog-face").src = face;
     dialog.classList.toggle("with-face", !!face);
-    text.textContent = message;
+    // [I], [Enter]... show as key caps
+    text.innerHTML = String(message).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))
+      .replace(/\[([^\]\s]{1,7})\]/g, (_, k) => `<kbd>${k}</kbd>`);
     hint.textContent = "";
     status.textContent = "";
     status.className = "";

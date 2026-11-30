@@ -20,6 +20,8 @@ const BASE = [
 
 export const FARES = { "Northgate": 6, "Relay District": 5, "Eastworks": 8, [TOWN]: 22 };
 
+// how the player uses what he is holding: F on a keyboard, a double-tap on the hotbar on a phone
+const USE_KEY = matchMedia("(pointer: coarse)").matches ? "Double-tap it" : "F";
 export const ITEMS = {
   phone:      { name: "Phone", desc: "Brightline issue. Messages, time, balance." },
   ticket:     { name: "Ticket", desc: "" },
@@ -30,8 +32,9 @@ export const ITEMS = {
   note:       { name: "Note", desc: "Folded small. Pencil. No name." },
   keys:       { name: "Lighthouse keys", desc: "A ring of two. The big one is the lamp room. The small one fits nothing she ever found." },
   notebook:   { name: "Ines's notebook", desc: "Hers. Never filed." },
+  fieldnotes: { name: "Field notes", desc: "His own. Brightline-issue grey, squared paper, small block letters. What he notices, not what he reports." },
   lantern:    { name: "Lantern", desc: "The keeper's lantern. Sticks in the cold. Hit it twice, gently." },
-  torch:      { name: "Torch", desc: "Electric. Brightline issue. A cold white beam. F to switch it on.", price: 15 },
+  torch:      { name: "Torch", desc: `Electric. Brightline issue. A cold white beam. ${USE_KEY} to switch it on.`, price: 15 },
 };
 export const SLOTS = 9;   // hotbar shortcuts (keys 1-9); the bag (I) holds everything
 export const SHOP = ["coffee", "newspaper", "cigarettes", "umbrella", "torch"];
@@ -39,9 +42,9 @@ export const SHOP = ["coffee", "newspaper", "cigarettes", "umbrella", "torch"];
 const hhmm = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 
 export const city = {
-  time: START_TIME, money: TEST_MONEY || 40, inv: { phone: 1 }, ticket: null, boarded: false,
+  time: START_TIME, money: TEST_MONEY || 40, inv: {}, ticket: null, boarded: false,
   // hotbar: 6 slots of item ids, the one in his hand (-1: hands in pockets)
-  slots: ["phone", null, null, null, null, null, null, null, null], sel: -1,
+  slots: [null, null, null, null, null, null, null, null, null], sel: -1,
   onBag: null,          // (id) => ...  a new item didn't fit on the hotbar and went into the bag
   onPutOut: null,       // () => ...    he dropped a lit cigarette
   sips: 0,              // sips taken from the current coffee (3 and it's gone)
@@ -50,19 +53,21 @@ export const city = {
   umbrellaOpen: false,
   torchOn: false,       // the torch is on (only while it's in his hand)
   chapter: "station",   // "station" (Central Station, the train) | "saltgate" (the night on the coast)
-  flags: {},            // saltgate: note, met, room, slept
+  flags: {},            // saltgate: note, room, called, met, checkin, woke, saw, slept (he carries his bag until "room", and again after "slept")
   wet: 0,               // seconds out in the rain without the umbrella open
 
   load(s) {
     if (!s) return;
     Object.assign(this, { time: s.time, money: s.money, inv: { ...s.inv }, ticket: s.ticket ?? null, boarded: !!s.boarded,
-                          sel: s.sel ?? -1, sips: s.sips || 0, chapter: s.chapter || "station", flags: { ...(s.flags || {}) }, wet: s.wet || 0 });
+                          sel: s.sel ?? -1, sips: s.sips || 0, chapter: s.chapter || "station", flags: { ...(s.flags || {}) }, wet: s.wet || 0,
+                          noted: s.noted ?? null, read: s.read ?? [] });
     if (TEST_MONEY && this.money < TEST_MONEY) this.money = TEST_MONEY;
     this.slots = Array.from({ length: SLOTS }, (_, i) => (s.slots || [])[i] ?? null);   // older saves had 6
     for (const id of Object.keys(this.inv)) if (!this.slots.includes(id) && this.slots.includes(null)) this.slots[this.slots.indexOf(null)] = id;
   },
   save() { return { time: this.time, money: this.money, inv: this.inv, ticket: this.ticket, boarded: this.boarded,
-                    slots: this.slots, sel: this.sel, sips: this.sips, chapter: this.chapter, flags: this.flags, wet: this.wet }; },
+                    slots: this.slots, sel: this.sel, sips: this.sips, chapter: this.chapter, flags: this.flags, wet: this.wet,
+                    noted: this.noted, read: this.read }; },
   // what's in his hand
   held() { const id = this.sel >= 0 ? this.slots[this.sel] : null; return id && this.has(id) ? id : null; },
   select(i) {
@@ -108,10 +113,15 @@ export const city = {
     }
   },
   // put an item on hotbar slot i (the item that was there goes back to the bag)
+  // put an item on slot i. If something else was there, the two swap places (or it just leaves the bar).
+  // Whatever he's holding stays in his hand.
   assign(id, i) {
-    const old = this.slots.indexOf(id);
-    if (old >= 0) this.slots[old] = null;
+    const old = this.slots.indexOf(id), held = this.held();
+    if (old === i) return;
+    const other = this.slots[i];
+    if (old >= 0) this.slots[old] = other;
     this.slots[i] = id;
+    if (held) this.sel = this.slots.indexOf(held);
   },
   take(id, n = 1) {
     this.inv[id] = Math.max(0, (this.inv[id] || 0) - n);
@@ -119,11 +129,21 @@ export const city = {
   },
 
   objective(roomKey) {
+    if (this.chapter === "training") {
+      const f = this.flags;
+      if (!f.tr_brief) return "Recertification drill. Report to the supervisor.";
+      if (!f.tr_torch) return "Get a torch from the equipment locker.";
+      if (!f.tr_tag) return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
+      if ((f.tr_step || 0) < 4) return "The practice console. Answer the drill.";
+      return "Drill done. Report to the supervisor.";
+    }
     if (this.chapter === "saltgate") {
       const f = this.flags;
       if (!f.note) return `${TOWN}. Find somewhere to stay.`;
-      if (!f.met) return "The alley behind the fish market. Eight o'clock.";
       if (!f.room) return "The inn: The Low Tide. Get a room.";
+      if (!f.met) return "The alley behind the fish market. Eight o'clock.";
+      if (!f.checkin) return "Back to the inn.";
+      if (f.woke && !f.saw) return "Something woke him. The window.";
       if (!f.slept) return "Get some sleep. The room is upstairs.";
       return "The pier, 06:00. Ask for Bram.";
     }
@@ -148,11 +168,24 @@ function openPanel(render, onKey) {
   el.id = "cpanel";
   document.body.appendChild(el);
   const key = (e) => {
+    // walking away closes it (and he walks): nobody should need Esc to get moving again. Not in the phone bag (← → move there).
+    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D"].includes(e.key) && !panel?.el.classList.contains("bag")) { closePanel(); return; }
     e.stopPropagation();
     if (e.key === "Escape") { e.preventDefault(); return closePanel(); }
     onKey(e);
   };
   window.addEventListener("keydown", key, true);
+  // tap / click a row to choose it, its button (Buy, Send, Hold) to do it. On pointerdown, not click: the panel is redrawn
+  // often (the clock), and a redraw between finger-down and finger-up would swallow the click.
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    const b = e.target.closest("[data-act]");
+    if (b && panel?.act) return panel.act();
+    const put = e.target.closest("[data-put]");
+    if (put && panel?.put) return panel.put(+put.dataset.put);
+    const t = e.target.closest("[data-i]");
+    if (t && panel?.tap) panel.tap(+t.dataset.i);
+  });
   panel = { el, key, render };
   render(el);
 }
@@ -163,18 +196,24 @@ export function closePanel() {
 }
 const rerender = () => panel?.render(panel.el);
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+// "[Enter] buy" -> a key cap and its word, so keys never read as words (I, E, F)
+export const kbd = (s) => esc(s).replace(/\[([^\]\s]{1,7}(?: \/ [^\]\s]{1,5})?)\]/g, (_, k) => `<kbd>${k}</kbd>`);
 
 // a list you move through with ↑ ↓ and pick with Enter
-function listPanel({ title, rows, hint, onPick, onClose, footer }) {
-  let sel = 0;
+// action: the label of the button the chosen row shows on a phone ("Buy"), or a function of the row (null: no button)
+// cls: an extra class for the panel; start: which row is chosen first
+function listPanel({ title, rows, hint, onPick, onClose, footer, money = true, action = "OK", cls = "", start = 0 }) {
+  let sel = start;
   openPanel((el) => {
     const r = rows();
+    if (cls) el.className = cls;
     sel = Math.min(sel, Math.max(0, r.length - 1));
-    el.innerHTML = `<div class="ct"><span>${esc(title)}</span><span>₡ ${city.money}</span></div>` +
-      r.map((row, i) => `<div class="cr${i === sel ? " sel" : ""}${row.dim ? " dim" : ""}">` +
-        `<span>${i === sel ? "›" : " "} ${esc(row.left)}</span><span>${esc(row.right || "")}</span></div>`).join("") +
+    el.innerHTML = `<div class="ct"><span>${esc(title)}</span><span>${money ? `₡ ${city.money}` : city.clock()}</span></div>` +
+      r.map((row, i) => `<div class="cr${i === sel ? " sel" : ""}${row.dim ? " dim" : ""}" data-i="${i}">` +
+        `<span>${i === sel ? "›" : " "} ${esc(row.left)}</span><span>${esc(row.right || "")}` +
+        `${i === sel && action ? `<button class="ca" data-act>${esc(typeof action === "function" ? action(row) : action)}</button>` : ""}</span></div>`).join("") +
       (footer ? `<div class="cf">${esc(footer(r[sel]))}</div>` : "") +
-      `<div class="ck">${esc(hint)}</div>`;
+      `<div class="ck">${kbd(hint)}</div>`;
   }, (e) => {
     const r = rows();
     if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); sel = (sel + 1) % r.length; rerender(); }
@@ -182,6 +221,35 @@ function listPanel({ title, rows, hint, onPick, onClose, footer }) {
     else if (e.key === "Enter" || e.key === "i") { e.preventDefault(); if (r[sel]) onPick(r[sel], rerender); }
   });
   panel.done = onClose;
+  panel.tap = (i) => { if (i !== sel) { sel = i; rerender(); } };
+  panel.act = () => { const r = rows(); if (r[sel]) onPick(r[sel], rerender); };
+}
+
+// --- a message on his phone that wants an answer ------------------------------------------------
+// done(answer) with the picked row's text, or null if he put the phone away (Esc)
+export function openPhone({ title, message, answers }, done) {
+  let answer = null;
+  listPanel({
+    title, money: false, action: "Send",
+    rows: () => answers.map((a) => ({ left: a })),
+    footer: () => message,
+    hint: "[Enter] send   [Esc] later",
+    onPick: (row) => { answer = row.left; closePanel(); },
+    onClose: () => done?.(answer),
+  });
+}
+
+// --- his phone: Brightline work orders (records.js works them out) ---------------------------------
+export function openOrders(orders, done) {
+  const first = Math.max(0, orders.findIndex((o) => o.state === "open"));
+  listPanel({
+    title: `BRIGHTLINE · 7-L/0312 · ₡${city.money}`, money: false, action: null, cls: "orders", start: first,
+    rows: () => orders.map((o) => ({ ...o, left: `${o.state === "open" ? "○" : "●"} ${o.title}`, right: o.state.toUpperCase(), dim: o.state !== "open" })),
+    footer: (row) => (row ? row.detail : ""),
+    hint: "[↑↓] read   [Esc] put it away",
+    onPick: () => {},
+    onClose: () => done?.(),
+  });
 }
 
 // --- ticket counter -----------------------------------------------------------------------------
@@ -189,7 +257,7 @@ function listPanel({ title, rows, hint, onPick, onClose, footer }) {
 export function openCounter(done) {
   let result = null, msg = "";
   listPanel({
-    title: "CENTRAL STATION · TICKETS",
+    title: "CENTRAL STATION · TICKETS", action: (row) => `Buy ₡${row.fare}`,
     rows: () => Object.entries(FARES).map(([dest, fare]) => {
       const tr = city.next(dest);
       return { dest, fare, left: `${dest.padEnd(15)} ₡${String(fare).padStart(3)}`, right: tr ? `next ${hhmm(tr.t)}  G${tr.gate}` : "" };
@@ -217,7 +285,7 @@ export function openCounter(done) {
 export function openShop(done) {
   let msg = "", bought = [];
   listPanel({
-    title: "KIOSK",
+    title: "KIOSK", action: (row) => `Buy ₡${ITEMS[row.id].price}`,
     rows: () => SHOP.map((id) => ({ id, left: `${ITEMS[id].name.padEnd(12)} ₡${String(ITEMS[id].price).padStart(3)}`,
                                     right: city.has(id) ? `have ${city.inv[id]}` : "", dim: city.money < ITEMS[id].price })),
     footer: (row) => msg || (row ? ITEMS[row.id].desc : ""),
@@ -250,6 +318,7 @@ export function openBoard(done) {
 // --- inventory --------------------------------------------------------------------------------------
 // The bag (I): everything he owns, as a grid. Arrows choose; 1-9 put it on that hotbar slot;
 // Enter puts it in his hand (onto the bar if it isn't there yet). Using it is F in the game.
+const TOUCH = matchMedia("(pointer: coarse)").matches;
 export function openInventory(done) {
   let sel = 0, msg = "", picked = null;
   const COLS = 5;
@@ -262,11 +331,13 @@ export function openInventory(done) {
     const id = list[sel];
     el.className = "bag";
     el.innerHTML = `<div class="ct"><span>INVENTORY</span><span>₡ ${city.money}</span></div>` +
-      `<div class="bag-bar">${city.slots.map((s, i) => `<div class="bag-slot${i === city.sel ? " held" : ""}"><b>${i + 1}</b>${s && city.has(s) ? icon(s) : ""}</div>`).join("")}</div>` +
-      `<div class="bag-grid">${list.map((it, i) => `<div class="bag-cell${i === sel ? " sel" : ""}">${icon(it)}` +
+      `<div class="bag-bar">${city.slots.map((s, i) => `<div class="bag-slot${i === city.sel ? " held" : ""}" data-put="${i}"><b>${i + 1}</b>${s && city.has(s) ? icon(s) : ""}</div>`).join("")}</div>` +
+      `<div class="bag-grid">${list.map((it, i) => `<div class="bag-cell${i === sel ? " sel" : ""}" data-i="${i}">${icon(it)}` +
         `<span class="bag-name">${esc(nameOf(it))}</span>${city.inv[it] > 1 ? `<span class="bag-n">×${city.inv[it]}</span>` : ""}` +
         `${city.slots.includes(it) ? `<span class="bag-k">${city.slots.indexOf(it) + 1}</span>` : ""}</div>`).join("") || `<div class="bag-empty">Empty.</div>`}</div>` +
-      `<div class="cf">${esc(msg || (id ? (id === "ticket" ? `One way to ${city.ticket}. Valid today, any train.` : ITEMS[id].desc) : ""))}</div>` +
+      `<div class="cf">${esc(msg || (id ? (id === "ticket" ? `One way to ${city.ticket}. Valid today, any train.` : ITEMS[id].desc) : ""))}` +
+      `${id ? `<span class="tip">${TOUCH ? "Tap a slot above to put it there." : "Click a slot below (or press 1–9) to put it there."}</span>` +
+        `<button class="ca" data-act>Hold ${esc(nameOf(id))}</button>` : ""}</div>` +
       `<div class="ck">[←↑→↓] choose   [1-9] put on that slot   [Enter] hold it   [Esc / E] close</div>`;
   }, (e) => {
     const list = ids(), n = list.length;
@@ -282,6 +353,9 @@ export function openInventory(done) {
     else return;
     rerender();
   });
+  panel.tap = (i) => { if (i !== sel) { sel = i; msg = ""; rerender(); } };
+  panel.act = () => { const list = ids(); if (list[sel]) { picked = list[sel]; closePanel(); } };
+  panel.put = (i) => { const list = ids(); if (!list[sel]) return; city.assign(list[sel], i); msg = `${nameOf(list[sel])} → slot ${i + 1}.`; rerender(); };
   panel.done = () => {
     if (picked) {
       let i = city.slots.indexOf(picked);
@@ -290,4 +364,66 @@ export function openInventory(done) {
     }
     done?.(picked);
   };
+}
+
+// --- the docked bag (laptops, bottom panel) -------------------------------------------------------
+// Not a pop-up: it stays on screen and the game keeps running. Click to choose / put on a slot / Hold.
+// E gives it the keyboard (arrows, 1-9, Enter); Esc or E gives the keyboard back to the game.
+export function mountBagDock(onHold) {
+  const el = document.createElement("div");
+  el.id = "bagdock"; el.className = "bag";
+  document.body.appendChild(el);
+    const ids = () => Object.keys(city.inv);
+  const nameOf = (id) => (id === "ticket" ? `Ticket: ${city.ticket}` : ITEMS[id].name);
+  const icon = (id) => `<img src="/items/${id}.png" alt="">`;
+  let sel = 0, msg = "", focused = false, last = "";
+  const hold = (id) => {
+    let i = city.slots.indexOf(id);
+    if (i < 0) { i = city.slots.indexOf(null); if (i < 0) i = Math.max(city.sel, 0); city.assign(id, i); }
+    if (city.sel !== i) { city.sel = -1; city.select(i); }
+    msg = `${nameOf(id)}: in his hand.`; onHold?.();
+  };
+  const render = (force) => {
+    const list = ids();
+    sel = Math.min(sel, Math.max(0, list.length - 1));
+    const id = list[sel];
+    const html = `<div class="bag-grid">${list.map((it, i) => `<div class="bag-cell${i === sel ? " sel" : ""}" data-i="${i}">${icon(it)}` +
+        `<span class="bag-name">${esc(nameOf(it))}</span>${city.inv[it] > 1 ? `<span class="bag-n">×${city.inv[it]}</span>` : ""}` +
+        `${city.slots.includes(it) ? `<span class="bag-k">${city.slots.indexOf(it) + 1}</span>` : ""}</div>`).join("") || `<div class="bag-empty">Empty.</div>`}</div>` +
+      `<div class="cf">${esc(msg || (id ? (id === "ticket" ? `One way to ${city.ticket}. Valid today, any train.` : ITEMS[id].desc) : ""))}` +
+        `${id ? `<span class="tip">Click a slot below to put it there.</span><button class="ca" data-act>Hold ${esc(nameOf(id))}</button>` : ""}</div>` +
+      `<div class="ck">${kbd(focused ? "[↑] [↓] choose   [1–9] put on that slot   [Enter] hold it   [Esc] or walk: back to the game"
+                                 : "Click an item, or press [E] to choose with the keyboard")}</div>` +
+      `<div class="bag-bar">${city.slots.map((s, i) => `<div class="bag-slot${i === city.sel ? " held" : ""}" data-put="${i}"><b>${i + 1}</b>${s && city.has(s) ? icon(s) : ""}</div>`).join("")}</div>`;
+    if (force || html !== last) { el.innerHTML = html; last = html; }
+    el.classList.toggle("focused", focused);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    const list = ids();
+    if (e.target.closest("[data-act]")) { if (list[sel]) hold(list[sel]); }
+    else if (e.target.closest("[data-put]")) { const i = +e.target.closest("[data-put]").dataset.put; if (list[sel]) { city.assign(list[sel], i); msg = `${nameOf(list[sel])} → slot ${i + 1}.`; } }
+    else if (e.target.closest("[data-i]")) { sel = +e.target.closest("[data-i]").dataset.i; msg = ""; }
+    else return;
+    e.preventDefault(); render(true); onHold?.();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (!focused) return;
+    const list = ids(), n = list.length, k = e.key;
+    // walking hands the keyboard back to the game straight away (and he walks)
+    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D", " "].includes(k)) { focused = false; msg = ""; render(true); return; }
+    e.stopPropagation();
+    if (k === "Escape" || k === "e" || k === "E") { e.preventDefault(); focused = false; msg = ""; }
+    else if (!n) return;
+    else if (k === "ArrowDown" || k === "s") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
+    else if (k === "ArrowUp" || k === "w") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
+    else if (/^[1-9]$/.test(k)) { e.preventDefault(); city.assign(list[sel], +k - 1); msg = `${nameOf(list[sel])} → slot ${k}.`; onHold?.(); }
+    else if (k === "Enter" || k === "i") { e.preventDefault(); hold(list[sel]); }
+    else if (k === "Tab") return;
+    else e.preventDefault();
+    render(true);
+  }, true);
+  setInterval(() => render(), 300);
+  render(true);
+  return { el, focus(on = true) { focused = on; msg = ""; render(true); }, get focused() { return focused; } };
 }

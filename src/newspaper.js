@@ -64,15 +64,15 @@ export const paperOpen = () => open !== null;
 // --- age: paper grain, blotchy yellowing, foxing, torn edges, rough ink ---------------------------
 const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 // fine fibres / grain
-const GRAIN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.30  0 0 0 0 0.20  0 0 0 0 0.08  0.9 0 0 0 -0.32'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`);
+const GRAIN = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.10  0 0 0 0 0.13  0 0 0 0 0.15  0.95 0 0 0 -0.32'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`);
 // large uneven yellowing / water marks
-const MOTTLE = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='900' height='700'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.009' numOctaves='4' seed='7'/><feColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.27  0 0 0 0 0.08  1.9 0 0 0 -0.74'/></filter><rect width='100%' height='100%' filter='url(#m)'/></svg>`);
+const MOTTLE = svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='900' height='700'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.009' numOctaves='4' seed='7'/><feColorMatrix values='0 0 0 0 0.14  0 0 0 0 0.18  0 0 0 0 0.20  2.2 0 0 0 -0.78'/></filter><rect width='100%' height='100%' filter='url(#m)'/></svg>`);
 // a few small brown foxing spots, scattered
 function foxing(rnd) {
   const out = [];
   for (let k = 0; k < 14; k++) {
     const r = 2 + rnd() * 5, a = 0.10 + rnd() * 0.18;
-    out.push(`radial-gradient(circle ${r.toFixed(1)}px at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%, rgba(110,62,18,${a.toFixed(2)}), transparent)`);
+    out.push(`radial-gradient(circle ${r.toFixed(1)}px at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%, rgba(52,58,56,${a.toFixed(2)}), transparent)`);
   }
   return out;
 }
@@ -151,10 +151,10 @@ export function openNewspaper(id = "journey", done) {
   sheet.style.backgroundImage = [
     ...foxing(rnd), MOTTLE, GRAIN,
     // a coffee ring, a tea-coloured stain
-    "radial-gradient(circle at 87% 80%, transparent 40px, rgba(105,62,20,.30) 41px, rgba(105,62,20,.12) 45px, transparent 48px)",
-    "radial-gradient(ellipse 160px 110px at 12% 24%, rgba(125,80,28,.22), transparent 70%)",
+    "radial-gradient(circle at 87% 80%, transparent 40px, rgba(48,56,58,.34) 41px, rgba(48,56,58,.14) 45px, transparent 48px)",
+    "radial-gradient(ellipse 160px 110px at 12% 24%, rgba(60,70,72,.26), transparent 70%)",
     // darker, browner towards the edges
-    "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(92,58,20,.45) 100%)",
+    "radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(22,28,32,.62) 100%)",
   ].join(",");
   let i = 0;
   const show = () => { ink.innerHTML = pageHTML(ed, ed.pages[i], i); wrap.classList.remove("turn"); void wrap.offsetWidth; wrap.classList.add("turn"); };

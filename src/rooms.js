@@ -18,10 +18,18 @@
 //   thing.platform: n  a train gate: an officer checks the ticket   ride: ms on the train before it arrives
 
 export const CITY_ROOMS = {
+  // The training drill, the day before the journey: Relay Hall 7 after hours (the same hall Story 2 shows full).
+  training: {
+    title: "Relay Hall 7", width: 542, spawn: 34, bg: "relayhall", journey: true, noBag: true, wall: 0x262a30, floor: 0x17181b,
+    things: { supervisor: { x: 120, label: "Supervisor", reach: 44 }, locker: { x: 505, label: "Equipment locker" },
+              rack: { x: 432, label: "Rack 7: the tag" }, console: { x: 300, label: "Practice console" } },
+    npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
+    triggers: [{ id: "tr_brief", x: 92 }],
+  },
   // --- the journey (opening): Central Station -> gates -> the train to the coast -------------------
   concourse: {
-    title: "Central Station", width: 420, spawn: 120, bg: true, journey: true, wall: 0x2c3036, floor: 0x1a1c1f,
-    things: { counter: { x: 55, label: "Tickets" }, kiosk: { x: 160, label: "Kiosk" },
+    title: "Central Station", width: 420, spawn: 120, bg: true, journey: true, luggage: true, wall: 0x2c3036, floor: 0x1a1c1f,
+    things: { counter: { x: 55, label: "Ticket counter" }, kiosk: { x: 160, label: "Kiosk: coffee, papers" },
               board: { x: 278, label: "Departures" }, bench: { x: 380, label: "Sit and wait" } },
     exits: { gates: { x: 410, to: "gates", at: 30, label: "Gates" } },
     queue: { thing: "counter", side: "right", size: 2, spawnX: 410, leaveX: 410 },   // the line runs right from the windows
@@ -30,17 +38,17 @@ export const CITY_ROOMS = {
     screen: { x: 239, y: 60, w: 82, rows: 3, painted: { x: 236, y: 57, w: 87, h: 27, color: 0x16130e }, compact: true },   // live rows over the painted board
   },
   gates: {
-    title: "Gates", width: 420, spawn: 40, bg: "gatehall", journey: true, wall: 0x2c3036, floor: 0x1a1c1f,
-    things: { gate1: { x: 160, label: "Gate 1", platform: 1 }, gate2: { x: 235, label: "Gate 2", platform: 2 },
-              gate3: { x: 310, label: "Gate 3", platform: 3 } },
+    title: "Gates", width: 511, spawn: 40, bg: "gatehall", journey: true, luggage: true, wall: 0x2c3036, floor: 0x1a1c1f,
+    things: { gate1: { x: 242, label: "Gate 1", platform: 1 }, gate2: { x: 323, label: "Gate 2", platform: 2 },
+              gate3: { x: 403, label: "Gate 3", platform: 3 } },
     exits: { concourse: { x: 30, to: "concourse", at: 410, label: "Concourse" } },
     queues: [1, 2, 3].map((n) => ({ thing: `gate${n}`, gate: n, side: "left", size: 3, spawnX: 30, through: true })),
-    npcs: [{ type: "officer", x: 372, face: -1 }],
-    screen: { x: 129, y: 73, w: 162, rows: 4, light: true },   // drawn on the big screen in the art
+    npcs: [{ type: "officer", x: 482, face: -1 }],
+    screen: { x: 262, y: 49, w: 128, rows: 3, light: true, noTitle: true },   // a short screen: no heading, three trains   // drawn on the big screen in the art
   },
   express: {
-    title: "Train", width: 508, spawn: 150, bg: "train", journey: true, sway: true, ride: 9000,
-    npcs: [{ type: "worker_oldman", x: 70, view: "se" }, { type: "worker_woman", x: 260, view: "sw" }, { type: "worker", x: 410, face: -1 }],
+    title: "Train", width: 420, spawn: 150, bg: "train", journey: true, luggage: true, sway: true, ride: 9000,
+    npcs: [{ type: "worker_oldman", x: 70, view: "se" }, { type: "worker_woman", x: 260, view: "sw" }, { type: "worker", x: 372, face: -1 }],
   },
 
   // --- Saltgate, the night before the crossing ---------------------------------------------------------
@@ -58,7 +66,7 @@ export const CITY_ROOMS = {
     title: "Saltgate", width: 420, spawn: 40, bg: true, journey: true, rain: true, night: true,
     wall: 0x22262b, floor: 0x141619,
     exits: { station: { x: 12, to: "saltgate", at: 405, label: "Station" },
-             alley: { x: 90, to: "alley", at: 30, label: "Alley", sneak: true },
+             alley: { x: 90, to: "alley", at: 30, label: "Alley", sneak: true, gate: true },
              pier: { x: 272, to: "pier", label: "Pier", gate: true },
              inn: { x: 368, to: "inn", at: 30, label: "The Low Tide" } },
     npcs: [{ type: "officer", x: 220, patrol: [150, 330] }],
@@ -73,15 +81,17 @@ export const CITY_ROOMS = {
   },
   inn: {
     title: "The Low Tide", width: 420, spawn: 40, bg: true, journey: true, wall: 0x2e2a25, floor: 0x1b1916,
-    things: { innkeeper: { x: 48, label: "Innkeeper" } },
+    things: { innkeeper: { x: 48, label: "Innkeeper" }, oldman: { x: 90, label: "Old man" }, worker: { x: 262, label: "Dock worker" } },
+    triggers: [{ id: "checkin", x: 60 }],
     exits: { street: { x: 14, to: "saltgate_street", at: 368, label: "Out" },
-             stairs: { x: 372, to: "inn_room", at: 345, label: "Upstairs", gate: true } },
+             stairs: { x: 372, to: "inn_room", at: 296, label: "Upstairs", gate: true } },
     npcs: [{ type: "worker_oldman", x: 86, face: -1 }, { type: "worker", x: 262, view: "back" }],
   },
   inn_room: {
-    title: "Room 3", width: 420, spawn: 340, bg: true, journey: true, night: true, wall: 0x2a2622, floor: 0x181613,
-    things: { bed: { x: 100, label: "Sleep" } },
-    exits: { down: { x: 385, to: "inn", at: 372, label: "Downstairs" } },
+    title: "Room 3", width: 328, spawn: 296, bg: true, dayArt: "inn_room_day", journey: true, night: true, wall: 0x2a2622, floor: 0x181613,
+    things: { bed: { x: 66, label: "Sleep" }, window: { x: 218, label: "Window" } },
+    triggers: [{ id: "checkin", x: 280 }],
+    exits: { down: { x: 302, to: "inn", at: 372, label: "Downstairs" } },
   },
 
   // --- a day in the city (Chapter 0 rooms, not in the opening for now) ------------------------------
@@ -106,27 +116,27 @@ export const CITY_ROOMS = {
     npcs: [{ type: "officer", x: 300, face: -1, check: true }],
   },
   train: {
-    title: "Train", width: 508, spawn: 60, bg: true, wall: 0x33373e, floor: 0x1e2024, sway: true,
+    title: "Train", width: 420, spawn: 60, bg: true, wall: 0x33373e, floor: 0x1e2024, sway: true,
     npcs: [{ type: "worker", x: 130, view: "se" }, { type: "worker_woman", x: 215, view: "sw" },
-           { type: "worker_oldman", x: 330, face: -1 }, { type: "worker_oldwoman", x: 400, view: "sw" }],
-    exits: { station: { x: 22, to: "station", at: 395, label: "Station" }, bus: { x: 485, to: "bus", at: 40, label: "Get off" } },
+           { type: "worker_oldman", x: 300, face: -1 }, { type: "worker_oldwoman", x: 360, view: "sw" }],
+    exits: { station: { x: 22, to: "station", at: 395, label: "Station" }, bus: { x: 400, to: "bus", at: 40, label: "Get off" } },
   },
   bus: {
     title: "Bus", width: 360, spawn: 40, wall: 0x2f3338, floor: 0x1c1d21, sway: true,
     npcs: [{ type: "worker_oldwoman", x: 120, view: "se" }, { type: "worker", x: 205 }, { type: "worker_woman", x: 268, view: "sw" }],
-    exits: { train: { x: 24, to: "train", at: 485, label: "Back" }, gatehall: { x: 330, to: "gatehall", at: 30, label: "Get off" } },
+    exits: { train: { x: 24, to: "train", at: 400, label: "Back" }, gatehall: { x: 330, to: "gatehall", at: 30, label: "Get off" } },
   },
   gatehall: {
-    title: "Gate hall", width: 420, spawn: 40, bg: true, wall: 0x2c3036, floor: 0x1a1c1f,
-    things: { gates: { x: 235, label: "Scan in", gate: true, beep: "SCANNED" } },
-    exits: { bus: { x: 30, to: "bus", at: 330, label: "Out" }, relayhall: { x: 395, to: "relayhall", at: 30, label: "Relay Hall 7" } },
+    title: "Gate hall", width: 511, spawn: 40, bg: true, wall: 0x2c3036, floor: 0x1a1c1f,
+    things: { gates: { x: 323, label: "Scan in", gate: true, beep: "SCANNED" } },
+    exits: { bus: { x: 30, to: "bus", at: 330, label: "Out" }, relayhall: { x: 495, to: "relayhall", at: 30, label: "Relay Hall 7" } },
     queue: { thing: "gates", side: "left", size: 3, spawnX: 30, leaveX: 395 },
-    npcs: [{ type: "officer", x: 335, face: -1, check: true }],
+    npcs: [{ type: "officer", x: 420, face: -1, check: true }],
   },
   relayhall: {
     title: "Relay Hall 7", width: 542, spawn: 40, bg: true, wall: 0x262a30, floor: 0x17181b,
     things: { terminal: { x: 300, label: "Terminal" } },
-    exits: { gatehall: { x: 30, to: "gatehall", at: 395, label: "Gates" }, patchroom: { x: 512, to: "patchroom", at: 35, label: "Patch room" } },
+    exits: { gatehall: { x: 30, to: "gatehall", at: 495, label: "Gates" }, patchroom: { x: 512, to: "patchroom", at: 35, label: "Patch room" } },
     npcs: [{ type: "worker", x: 120, view: "back" }, { type: "worker_woman", x: 190, view: "backl" },
            { type: "worker_oldman", x: 410, view: "back" }, { type: "officer", x: 430, patrol: [370, 470] }],
   },
