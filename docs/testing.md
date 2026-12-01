@@ -194,7 +194,7 @@ Other console helpers:
 
 - `jump("training")`: from the start. `jump("drill")`: at the console (torch in hand, tag read). `jump("letter")`: the end.
 - Flow: supervisor (walk in) → equipment locker (torch) → rack 7 (hold the torch, switch it on, [I]) → practice console.
-- The Report tab in the side panel (opens with the terminal): type each answer on its line and press Enter. Answers: your folder (pwd), 3, R-14, 03:05. A wrong one shows a hint. `drill` prints the current question.
+- The Report tab in the side panel (opens with the terminal): 21 lines, four parts. Answers: your folder (pwd), the number of names ls shows (9), R-14, .spare, [mkdir archive], hale, [cp relay.log archive/], your user name (whoami), [cp -p relay.log archive/relay.kept], [sudo cp -a relay.log archive/relay.full, or without sudo: su -c 'cp -a relay.log archive/relay.full', password relay7], [mv roster.txt roster.old], [rm junk.tmp], 04:00, no carrier, 4, 03:05, 7731, K-519, [sed -i 's/OLD-7/HALL-7/g' config.txt], VOSS, [nano notice.txt: 23:00 → 22:00]. Lines in [ ] are actions: they tick themselves. The supervisor speaks after parts 1–3. Skip ahead: city.flags.tr_step = 16
 - Each answer ticks the Tasks entry; R-14 and 03:05 go into Notes. Then the supervisor → the letter (P1) → the station at 06:52.
 
 - [ ] A wrong answer prints a hint; `drill` repeats the question.
@@ -205,3 +205,14 @@ Other console helpers:
 - Each task opens to show its steps (click its title to open / close; open tasks start open, finished ones closed).
 - Dots: **green** done, **yellow** pending; the current step glows yellow. The count (e.g. 4/8) is on the right.
 - The drill's question is pinned on top of the terminal (`clear` can't remove it); it changes as soon as an answer is accepted.
+
+
+## The practice machine's RHEL tools and island hosts
+
+Automated: `sh vm/test/run.sh` (Linux, as root; see docs/vm.md). In the game, after building the image with
+`installSim()` (docs/vm.md), in the terminal:
+- `systemctl status mabel` (running), `journalctl -u mabel`, `sudo systemctl restart mabel`
+- `sudo dnf install httpd`, `sudo systemctl enable --now httpd`, `curl localhost`
+- `echo hi > ~/p.html; sudo mv ~/p.html /var/www/html/; curl localhost/p.html` (404: wrong label), `ls -Z /var/www/html`, `sudo restorecon -v /var/www/html/p.html`, curl again
+- `nmcli con show island`, `ssh keeper@weather` (then `hostname`, `systemctl status sshd`, `exit`)
+- `free -m`: memory left with the hosts running

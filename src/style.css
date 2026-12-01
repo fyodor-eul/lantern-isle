@@ -681,3 +681,25 @@ body:not(.mobile) #dialog.with-face { padding-left: 88px; min-height: 72px; }
 #drawer .rp-fine { margin-top: 12px; font-size: 0.65em; letter-spacing: 0.08em; color: #8a857a; text-align: center; text-transform: uppercase; }
 body.mobile #drawer .rp-paper { font-size: 13px; }
 body.mobile #drawer .rp-in { font-size: 22px; }   /* over 16px: iOS doesn't zoom in on focus */
+
+/* Dialogue vs narration. Spoken: the speaker's name, then the words in quotes. Narration: no name, italic, dimmer ink,
+   with a thin rule on the left so it reads as the story talking, not a person. */
+#dialog.narration #dialog-who { display: none; }
+#dialog.narration #dialog-text { font-style: italic; color: #5b4a36; border-left: 2px solid rgba(90,63,40,0.35); padding-left: 10px; }
+#dialog.speech #dialog-text { color: #2a1d12; }
+/* shorter and wider: no empty lines under the text, the buttons on the same row, at the right */
+#dialog-hint:empty, #dialog-status:empty { display: none; }
+body:not(.mobile) #dialog { width: min(780px, calc((100vw - var(--sw)) * 0.72)); padding: 9px 22px 8px; }
+body:not(.mobile) #dialog-who { font-size: 18px; line-height: 1.1; }
+body:not(.mobile) #dialog .buttons { display: flex; justify-content: flex-end; gap: 14px; margin-top: 4px; }
+body:not(.mobile) #dialog button { margin-right: 0; font-size: 11px; opacity: 0.85; }
+body.mobile #dialog .buttons { display: flex; justify-content: flex-end; gap: 14px; }
+body.mobile #dialog button { margin-right: 0; }
+/* the drill's four parts, and the current line's full question */
+#drawer .rp-part { margin: 14px 0 2px; padding-top: 6px; border-top: 1px solid rgba(58,56,50,0.45); font-size: 0.8em;
+  letter-spacing: 0.14em; text-transform: uppercase; color: #3a3832; }
+#drawer .rp-qs + .rp-part { margin-top: 6px; }
+#drawer .rp-ask { margin-top: 4px; font-size: 0.82em; color: #4a463e; line-height: 1.4; }
+#drawer .rp-wait { font-size: 0.8em; color: #7a766b; font-style: italic; padding-bottom: 2px; }
+#drawer .rp-qs li.action.ok .rp-ink { font-size: 1.25em; }
+#drawer .rp-ask code { font: inherit; white-space: nowrap; background: rgba(58,56,50,0.1); padding: 0 3px; border-radius: 2px; color: #2a2a26; }

@@ -3,9 +3,13 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
 // localhost:5173/?build  -> fresh boot, for rebuilding the snapshot
+// localhost:5173/?build&net         -> the same, with a network card (through v86's public relay) for apk add
+// localhost:5173/?build&net=URL     -> through another relay: wss://... , wisp://... , or "fetch"
 // localhost:5173/        -> load the snapshot (normal play)
 export function startLinux() {
-  const BUILD = new URLSearchParams(location.search).has("build");
+  const params = new URLSearchParams(location.search);
+  const BUILD = params.has("build");
+  const NET = BUILD && params.has("net") ? (params.get("net") || "wss://relay.widgetry.org/") : null;
 
   const term = new Terminal({ convertEol: true, cursorBlink: true, rows: 20, cols: 90,
     theme: { background: "#000000", foreground: "#e6e6e6", cursor: "#e6e6e6" } });
@@ -25,6 +29,7 @@ export function startLinux() {
     disable_keyboard: true,   // the game and xterm.js handle the keyboard
     disable_mouse: true,      // don't grab the mouse or block right-click
     ...(BUILD ? {} : { initial_state: { url: "/state.bin.zst" } }),
+    ...(NET ? { net_device: { type: "virtio", relay_url: NET } } : {}),
     autostart: true,
   });
 

@@ -858,6 +858,10 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (busy()) {
         this.input.keyboard.resetKeys();
         this.prompt.setVisible(false);
+        // a dialogue / panel opened while he was walking (a trigger, a check): he stops, not walking on the spot
+        if (!this.using && !this.jumping && p.anims.isPlaying && /^walk/.test(p.anims.currentAnim?.key || "")) {
+          p.anims.stop(); p.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
+        }
         // while using something he keeps his back to us, facing it
         if (this.using) this.faceThing(this.using);
       } else {

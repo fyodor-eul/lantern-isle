@@ -108,7 +108,7 @@ export function setupTouch({ term, emulator, ui }) {
   // --- Mabel's terminal: full width, sized to what the keyboard leaves, extra keys above it ---
   const keys = document.createElement("div");
   keys.id = "mkeys";
-  const SEND = { Tab: "\t", "^C": "\x03", "↑": "\x1b[A", "↓": "\x1b[B", "←": "\x1b[D", "→": "\x1b[C", "|": "|", "/": "/", "-": "-", "~": "~" };
+  const SEND = { Tab: "\t", Esc: "\x1b", "^C": "\x03", "^O": "\x0f", "^X": "\x18", "↑": "\x1b[A", "↓": "\x1b[B", "←": "\x1b[D", "→": "\x1b[C", "|": "|", "/": "/", "-": "-", "~": "~" };
   keys.innerHTML = Object.keys(SEND).map((k) => `<button data-send="${k}">${k}</button>`).join("") + `<button data-close>Close</button>`;
   document.body.appendChild(keys);
   for (const b of keys.querySelectorAll("button")) {

@@ -12,9 +12,11 @@ import { openNewspaper, openNotebook, paperOpen } from "./newspaper.js";
 import { workOrders, fieldNotes, openFieldNotes, fieldNotesOpen } from "./records.js";
 import { setupDrawer, drawerOpen, showTab } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
+import { DRILL, DRILL_TOTAL, PARTS, PART_DONE, FILES as DRILL_FILES, DIR as DRILL_DIR, STATE as DRILL_STATE, SETUP as DRILL_SETUP, ROOT_PW, askOf, hintOf, questions as drillQuestions } from "./drill.js";
 
-const { emulator, term, activity } = startLinux();
+const { emulator, term, activity, BUILD } = startLinux();
 const checker = createChecker(emulator);
+if (BUILD) import("./simkit.js").then((m) => m.setupSimkit(checker));   // build mode: installSim() in the console
 const ui = createUI(term);
 setupTouch({ term, emulator, ui });            // phones: controls under the picture (does nothing on desktop)
 // laptops: the side panel (left) and the bottom panel are always open; the bottom panel shows Inventory or, while
@@ -591,11 +593,12 @@ function arrive() {                                  // off the train: the night
 const TR_BRIEF = [
   ["Supervisor", "Technician. Recertification. Once a year, same as everyone."],
   ["Supervisor", "A torch from the equipment locker. The drill folder is written on rack 7's tag. Then the practice console."],
+  ["Supervisor", "Four parts. Easy to hard. Fill in the report as you go."],
   ["Supervisor", "The practice machine is old stock. A lighthouse relay image. Keeper account. Don't ask."],
   ["Elias", "Yes, supervisor."],
 ];
 const TR_END = [
-  ["Supervisor", "Four of four. Pass."],
+  ["Supervisor", "Every line. Pass."],
   ["Supervisor", "The line at 03:05?"],
   ["Elias", "Not a relay."],
   ["Supervisor", "Drill data. Ignore it."],
@@ -604,120 +607,79 @@ const TR_END = [
   ["", "A Brightline envelope. His name, typed."],
   ["Supervisor", "Don't open it here."],
 ];
-// the drill runs in the VM: a small command (drill) and three files in /tmp/drill, written through the hidden root shell
-// (checker.js) when he first sits down. He finds the answers in the shell and writes them into the report form pinned on
-// top of the terminal (drillReport below); the game checks them.
-const DRILL_FILES = {
-  "/tmp/drill/readme.txt": `Brightline recertification drill.
-Find the answers here, in the shell.
-Write them on the Report form (side panel).
-Type  drill  to see the next question.
-`,
-  "/tmp/drill/relay.log": `RELAY HALL 7 · DRILL LOG
-01:00  R-12  OK
-01:00  R-13  OK
-01:00  R-14  FAIL  no carrier
-02:00  R-12  OK
-02:00  R-13  OK
-02:00  R-14  FAIL  no carrier
-03:00  R-12  OK
-03:00  R-13  OK
-03:00  R-14  FAIL  no carrier
-03:05  LOGIN  wst-1  (unlisted)
-04:00  R-12  OK
-04:00  R-13  OK
-04:00  R-14  FAIL  no carrier
-`,
-  "/tmp/drill/roster.txt": `On shift, Relay Hall 7:
-  desk 41   ELIAS
-  desk 42   (empty)
-  desk 43   (empty)
-`,
-  "/usr/local/bin/drill": `#!/bin/sh
-n=$(cat /tmp/drill/.step 2>/dev/null || echo 0)
-case $n in
-0) q="Where are you right now?|(pwd prints the folder you're in.)";;
-1) q="Go to the drill folder from rack 7's tag (cd)|and list it (ls). How many files are there?";;
-2) q="Read relay.log (cat relay.log).|Which relay failed?";;
-3) q="One line in relay.log is not a relay.|What time is on it?";;
-*) echo "Drill complete: 4 of 4."; echo "Report to the supervisor."; exit 0;;
-esac
-echo "DRILL $((n+1)) of 4"
-echo "$q" | tr '|' '\n'
-echo "Write the answer on the Report form."
-`,
-};
-// the drill questions, also shown in the strip pinned on top of the terminal (the same words as the drill command)
-const DRILL_Q = ["Where are you right now? (pwd prints the folder you're in.)",
-  "Go to the drill folder from rack 7's tag (cd) and list it (ls). How many files are there?",
-  "Read relay.log (cat relay.log). Which relay failed?",
-  "One line in relay.log is not a relay. What time is on it?"];
-// The report form: a paper form in its own tab of the side panel ("Report"), while the drill is on. One blank per drill
-// question; he finds the answer in the terminal, writes it on the blank and presses Enter. Correct: written in ink, the
-// next blank opens. Done: signed and stamped.
-const REPORT = [
-  ["Present working directory", "(pwd)", "/..."],
-  ["Number of files in the drill folder", "(cd, ls)", "0"],
-  ["Relay reporting a failure", "(cat relay.log)", "R-.."],
-  ["Time of the entry that is not a relay", "(relay.log)", "00:00"],
-];
-const DRILL_HINT = ["Type pwd in the terminal and press Enter. Copy what it prints.",
-  "cd into the folder from rack 7's tag, then ls. Count the names.",
-  "cat relay.log, then look for FAIL.",
-  "Every relay line is on the hour. One line isn't."];
+// The drill (drill.js) runs in the VM: a small command (drill) and the practice files in /tmp/drill, written through the
+// hidden root shell (checker.js) when he first sits down. He works in the shell and fills in the report form, a paper
+// form in its own tab of the side panel ("Report"): answer lines he writes in (Enter); action lines (make, copy, edit...)
+// tick themselves when the game sees the change on the machine. Done: signed and stamped.
 let drillShown = false;
 const drillReport = (() => {
   const paper = document.createElement("div");
   paper.className = "rp-paper";
-  let shown = "", msg = "", checking = false;
+  let shown = "", msg = "", checking = false, polling = false;
   const answers = () => (city.flags.tr_ans ||= []);
-  const norm = (t) => t.trim().toLowerCase().replace(/\s+/g, "");
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const active = () => phase === "training" && city.flags.tr_tag && !city.flags.tr_done;
-  async function check(n, raw) {
-    const a = norm(raw);
-    if (n === 0) {                                                       // any folder that exists (where he happens to be)
-      const p = raw.trim().replace(/\/+$/, "") || "/";
-      if (!p.startsWith("/") || !/^[\w./-]+$/.test(p)) return false;
-      return checker.run(`[ -d '${p}' ]`, 3000).catch(() => true);
-    }
-    if (n === 1) return a === "3" || a === "three";
-    if (n === 2) return ["r-14", "r14", "14"].includes(a);
-    return ["03:05", "3:05", "0305"].includes(a);
+  const vmTest = (cmd) => checker.run(cmd, 3000).catch(() => false);
+  // a line is done: the next opens; a finished part gets a word from the supervisor
+  function advance(n, written) {
+    const f = city.flags;
+    answers()[n] = written; f.tr_step = n + 1; msg = ""; saveCity();
+    checker.run(`echo ${n + 1} > ${DRILL_STATE}/step`).catch(() => {});  // the drill command shows the next question
+    render(true);
+    const part = PARTS.findIndex((p) => p.at === n + 1) - 1;            // he just finished the part before this one
+    if (part >= 0 && PART_DONE[part]) setTimeout(() => say(PART_DONE[part]), 400);
+    setTimeout(() => {
+      paper.querySelector("li.now")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      paper.querySelector(".rp-in")?.focus({ preventScroll: true });
+    }, 50);
   }
   async function enter(input) {
-    const f = city.flags, n = f.tr_step || 0;
-    if (checking || n >= 4 || !input.value.trim()) return;
+    const n = city.flags.tr_step || 0, d = DRILL[n], raw = input.value;
+    if (checking || !d || d.kind !== "answer" || !raw.trim()) return;
     checking = true;
-    const ok = await check(n, input.value);
+    const ok = d.vm ? await vmTest(d.vm(raw)) : d.ok(raw);
     checking = false;
-    if (!ok) { msg = DRILL_HINT[n]; render(true); const i = paper.querySelector(".rp-in"); i.value = input.value; i.classList.add("bad"); i.focus(); return; }
-    answers()[n] = input.value.trim(); f.tr_step = n + 1; msg = ""; saveCity();
-    checker.run(`echo ${n + 1} > /tmp/drill/.step`).catch(() => {});     // the drill command shows the next question
-    render(true);
-    paper.querySelector(".rp-in")?.focus();
+    if (!ok) { msg = hintOf(d, city.flags.tr_root); render(true); const i = paper.querySelector(".rp-in"); i.value = raw; i.classList.add("bad"); i.focus(); return; }
+    advance(n, raw.trim());
   }
+  // action lines: look at the machine every second and a half
+  setInterval(async () => {
+    const n = city.flags.tr_step || 0, d = DRILL[n];
+    if (polling || !active() || !drillReady || !d || d.kind !== "action") return;
+    polling = true;
+    const ok = await vmTest(d.vm);
+    polling = false;
+    if (ok && (city.flags.tr_step || 0) === n) advance(n, "done");
+  }, 1500);
   function render(force = false) {
-    const f = city.flags, n = f.tr_step || 0, key = `${active()}:${n}`;
+    const n = city.flags.tr_step || 0, key = `${active()}:${n}`;
     if (!force && key === shown) return;
     shown = key;
     const hadFocus = paper.contains(document.activeElement);
-    const done = n >= 4;
-    paper.innerHTML =
+    const done = n >= DRILL_TOTAL;
+    let html =
       `<div class="rp-top"><span class="rp-brand">BRIGHTLINE</span><span>FORM RH-7/R</span></div>` +
       `<div class="rp-title">Recertification Report</div>` +
       `<div class="rp-sub">Relay technicians · annual · practice machine</div>` +
-      `<div class="rp-meta"><span>Technician <u class="rp-ink">Elias</u></span><span>Hall <u>7</u></span><span>Desk <u>41</u></span></div>` +
-      `<ol class="rp-qs">` + REPORT.map(([q, how, ph], i) => `<li class="${i < n ? "ok" : i === n ? "now" : "todo"}">` +
-        `<div class="rp-q">${esc(q)} <span class="rp-how">${esc(how)}</span></div>` +
-        `<div class="rp-line">${i < n ? `<span class="rp-ink">${esc(answers()[i] || "✓")}</span>`
-          : i === n ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(ph)}">` : ""}</div>` +
-        (i === n && msg ? `<div class="rp-note">${esc(msg)}</div>` : "") + `</li>`).join("") + `</ol>` +
-      `<div class="rp-foot">${done ? "" : `<p class="rp-help">Find each answer in the terminal. Write it on the line and press Enter.</p>`}` +
+      `<div class="rp-meta"><span>Technician <u class="rp-ink">Elias</u></span><span>Hall <u>7</u></span><span>Desk <u>41</u></span></div>`;
+    DRILL.forEach((d, i) => {
+      const part = PARTS.findIndex((p) => p.at === i);
+      if (part >= 0) html += (i ? `</ol>` : "") + `<div class="rp-part">Part ${part + 1} · ${esc(PARTS[part].title)}</div><ol class="rp-qs" start="${i + 1}">`;
+      const state = i < n ? "ok" : i === n ? "now" : "todo";
+      const line = i < n ? `<span class="rp-ink">${esc(answers()[i] || "done")}</span>`
+        : i === n && d.kind === "answer" ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(d.ph || "")}">`
+        : i === n ? `<span class="rp-wait">Do it in the terminal. This line ticks itself.</span>` : "";
+      html += `<li class="${state} ${d.kind}"><div class="rp-q">${esc(d.label)} <span class="rp-how">(${esc(d.how)})</span></div>` +
+        `<div class="rp-line">${line}</div>` +
+        (i === n ? `<div class="rp-ask">${esc(askOf(d, city.flags.tr_root)).replace(/`([^`]+)`/g, "<code>$1</code>")}</div>` : "") +
+        (i === n && msg ? `<div class="rp-note">${esc(msg)}</div>` : "") + `</li>`;
+    });
+    html += `</ol><div class="rp-foot">${done ? "" : `<p class="rp-help">Work in the terminal. Write answers on their line and press Enter.</p>`}` +
       `<div class="rp-sign"><span>Signature</span><u>${done ? `<span class="rp-ink">Elias</span>` : ""}</u></div>` +
       `<div class="rp-sign"><span>Supervisor</span><u></u></div></div>` +
-      (done ? `<div class="rp-stamp">COMPLETE<small>4 / 4</small></div>` : "") +
+      (done ? `<div class="rp-stamp">COMPLETE<small>${DRILL_TOTAL} / ${DRILL_TOTAL}</small></div>` : "") +
       `<div class="rp-fine">Do not read what passes through. Always on.</div>`;
+    paper.innerHTML = html;
     const input = paper.querySelector(".rp-in");
     if (input) {
       input.addEventListener("keydown", (e) => {
@@ -726,7 +688,7 @@ const drillReport = (() => {
         else if (e.key === "Escape") { e.preventDefault(); input.blur(); }
       });
       input.addEventListener("input", () => input.classList.remove("bad"));
-      if (hadFocus) input.focus();
+      if (hadFocus) input.focus({ preventScroll: true });
     }
   }
   setInterval(() => render(), 300);
@@ -740,21 +702,42 @@ async function installDrill(progress = () => {}) {
   if (drillReady) { progress(1, 1); return true; }
   if (drillInstalling) return drillInstalling;
   // every command first, so the bar knows how many there are
-  const cmds = ["mkdir -p /tmp/drill /usr/local/bin"];
-  for (const [path, text] of Object.entries(DRILL_FILES)) {
-    cmds.push(`: > ${path}`);
+  const dirs = new Set([DRILL_DIR, DRILL_STATE, "/usr/local/bin"]);
+  for (const path of [...Object.keys(DRILL_FILES), `${DRILL_STATE}/q`]) dirs.add(path.slice(0, path.lastIndexOf("/")));
+  const cmds = [`rm -rf ${DRILL_DIR}; mkdir -p ${[...dirs].join(" ")}`];
+  const fileCmds = (files) => Object.entries(files).flatMap(([path, text]) => {
+    const out = [`: > ${path}`];
     let batch = [];
-    const flush = () => { if (batch.length) cmds.push(`printf '%s\\n' ${batch.map(sq).join(" ")} >> ${path}`); batch = []; };
+    const flush = () => { if (batch.length) out.push(`printf '%s\\n' ${batch.map(sq).join(" ")} >> ${path}`); batch = []; };
     for (const line of text.replace(/\n$/, "").split("\n")) {
       if (batch.join(" ").length + line.length > 120) flush();
+      if (line.length > 100) {                                         // a long line: in pieces, the newline last
+        flush();
+        for (let i = 0; i < line.length; i += 90) out.push(`printf '%s' ${sq(line.slice(i, i + 90))} >> ${path}`);
+        out.push(`echo >> ${path}`);
+        continue;
+      }
       batch.push(line);
     }
     flush();
-  }
-  cmds.push("chmod 755 /usr/local/bin/drill; chmod 777 /tmp/drill");
-  cmds.push(`echo ${city.flags.tr_step || 0} > /tmp/drill/.step; chmod 666 /tmp/drill/.step`);
-  cmds.push("[ -x /usr/local/bin/drill ] && grep -q R-14 /tmp/drill/relay.log");
+    return out;
+  });
+  // his account owns the drill files (so he can chmod, edit, delete them); check.sh starts without its x
+  cmds.push(`chmod 755 /usr/local/bin/drill; chmod -R a+rwX ${DRILL_DIR}; chmod 644 ${DRILL_DIR}/check.sh`);
+  cmds.push(`u=$(ls /home | head -n 1); [ -n "$u" ] && chown -R "$u" ${DRILL_DIR}; true`);
+  cmds.push(...DRILL_SETUP);
+  cmds.push(`echo ${city.flags.tr_step || 0} > ${DRILL_STATE}/step; chmod 644 ${DRILL_STATE}/q ${DRILL_STATE}/step`);
+  cmds.push(`[ -x /usr/local/bin/drill ] && grep -q R-14 ${DRILL_DIR}/relay.log && [ -f ${DRILL_DIR}/vault/2024/q3/token.txt ]`);
   drillInstalling = (async () => {
+    // the machine is up? Then: sudo there, or su (with a known root password) instead
+    if (!(await checker.run("true", 6000))) return false;
+    const root = (await checker.run("command -v sudo >/dev/null", 6000)) ? "sudo" : "su";
+    city.flags.tr_root = root; saveCity();
+    const files = { ...DRILL_FILES, [`${DRILL_STATE}/q`]: drillQuestions(root) };
+    cmds.splice(1, 0, ...fileCmds(files));
+    cmds.push(root === "sudo"
+      ? `u=$(ls /home | head -n 1); [ -n "$u" ] && echo "$u ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/drill && chmod 440 /etc/sudoers.d/drill; true`
+      : `echo 'root:${ROOT_PW}' | chpasswd`);
     for (let k = 0; k < cmds.length; k++) {
       if (!(await checker.run(cmds[k], 6000))) return false;
       progress(k + 1, cmds.length);
@@ -806,7 +789,7 @@ function endTraining() {
   const f = city.flags;
   say(TR_END, () => {
     f.tr_done = true; city.take("torch", city.inv.torch || 1); city.torchOn = false; city.sel = -1;
-    checker.run("rm -rf /tmp/drill /usr/local/bin/drill");
+    checker.run(`rm -rf ${DRILL_DIR} ${DRILL_STATE} /usr/local/bin/drill /etc/sudoers.d/drill`);
     saveCity(); theLetter();
   });
 }
@@ -823,7 +806,7 @@ function trainingInteract(name) {
   const f = city.flags, toast = (t) => room().toast(t);
   if (name === "supervisor") {
     if (!f.tr_brief) return say(TR_BRIEF, () => { f.tr_brief = true; saveCity(); });
-    if ((f.tr_step || 0) >= 4) return endTraining();
+    if ((f.tr_step || 0) >= DRILL_TOTAL) return endTraining();
     return say([["Supervisor", f.tr_tag ? "The console, technician." : f.tr_torch ? "Rack 7. The tag." : "The locker. A torch."]]);
   }
   if (name === "locker") {
@@ -914,7 +897,7 @@ const JUMPS = {
   drill:      ["The drill at the practice console (torch read, tag known)", { phase: "training", room: "training",
                 city: JOURNEY(T(17, 35), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true } }) }],
   letter:     ["The end of the drill: the supervisor and the letter", { phase: "training", room: "training",
-                city: JOURNEY(T(17, 50), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: 4 } }) }],
+                city: JOURNEY(T(17, 50), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: DRILL_TOTAL } }) }],
   station:    ["Central Station concourse, 06:52, ₡40, no ticket", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}) }],
   rich:       ["The concourse with ₡500, to try the shop and the bag", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}, { money: 500 }) }],
   gates:      ["The gate hall at 07:09 with a Saltgate ticket (Gate 2 opens at 07:10)", { phase: "station", room: "gates",

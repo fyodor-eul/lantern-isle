@@ -1,3 +1,4 @@
+import { DRILL_TOTAL } from "./drill.js";
 // The journey (opening): clock, departures, wallet, inventory, and the small terminal-style panels
 // for the ticket counter, the kiosk, the departures board and the inventory.
 
@@ -134,7 +135,7 @@ export const city = {
       if (!f.tr_brief) return "Recertification drill. Report to the supervisor.";
       if (!f.tr_torch) return "Get a torch from the equipment locker.";
       if (!f.tr_tag) return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
-      if ((f.tr_step || 0) < 4) return "The practice console. Answer the drill.";
+      if ((f.tr_step || 0) < DRILL_TOTAL) return "The practice console. Fill in the report.";
       return "Drill done. Report to the supervisor.";
     }
     if (this.chapter === "saltgate") {

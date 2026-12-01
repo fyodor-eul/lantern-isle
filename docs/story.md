@@ -592,12 +592,13 @@ Order: **title → cold open → Lantern Isle → the assignment → playable: C
 1. **Briefing** (walking in). *"Technician. Recertification. Once a year, same as everyone."* / torch from the locker, the drill folder on rack 7's tag, then the practice console. / *"The practice machine is old stock. A lighthouse relay image. Keeper account. Don't ask."* (The practice machine is Mabel's image: the shell says keeper@….)
 2. **The locker:** a Brightline torch. (Teaches: an item, the hotbar, holding it.)
 3. **Rack 7's tag:** too dark to read until he holds the torch and switches it on. *RACK 7 · DRILL FILES: /tmp/drill*. Noted.
-4. **The practice console:** the answers are found in the shell; a paper report form opens in its own tab of the side panel (Report), one line per question; he writes each answer on its line (Enter). Done: signed and stamped COMPLETE. `drill` prints the current question.
-   1. Where are you? (`pwd`)
-   2. Go to the drill folder and list it. How many files? (`cd`, `ls`: 3)
-   3. Read relay.log. Which relay failed? (`cat`: R-14)
-   4. One line is not a relay. What time is on it? (**03:05**: an unlisted login. The cold open's time, once more.)
-5. **The supervisor:** *"Four of four. Pass."* / *"The line at 03:05?"* / *"Not a relay."* / *"Drill data. Ignore it."* He hands back the torch. *"And this came for you. Sealed. From upstairs."* / *"Don't open it here."*
+4. **The practice console:** the drill runs in the shell (files in /tmp/drill, written when he sits down; `drill` prints the current question). A paper report form opens in its own tab of the side panel (Report): 21 lines in four parts, easy to hard. **Answer lines** he writes in (Enter); **action lines** tick themselves when the game sees the change on the machine. The supervisor says a line after each part. Done: signed and stamped COMPLETE. Every output fits 50 columns. (Questions and files: src/drill.js.)
+   - **Part 1, finding your way:** `pwd` · `cd` + `ls` (how many names) · `cat` (R-14 failed)
+   - **Part 2, files:** `ls -a` (.spare) · `mkdir archive` · `ls -l` (relay.log belongs to **hale**, a colleague, dated Mar 12 03:05) · `cp relay.log archive/` · who owns the copy? (you: a plain copy is yours, dated now) · `cp -p` (keeps date and permissions; the warning says only root can keep the owner) · `sudo cp -a` (keeps everything, owner too) · `mv roster.txt roster.old` · `rm junk.tmp`
+   - **Part 3, reading text:** `tail` (04:00) · `grep` (no carrier) · `grep | wc -l` (4) · `grep -v` (**03:05**: an unlisted login. The cold open's time, once more.)
+   - **Part 4, permissions, search, editing:** `chmod +x` + `./check.sh` (7731) · `find` (token.txt: K-519) · `sed -i` (OLD-7 → HALL-7) · `awk` (VOSS, over 40 hours) · `nano` (notice.txt: 23:00 → 22:00)
+   - **VM needs:** `nano` and `sudo` in the image (`apk add nano sudo` in ?build mode; let his account use sudo; then a new snapshot). Without nano, the hint points to `vi`. Without sudo, line 10 uses `su -c` instead, and the drill sets root's password to relay7 for the session (the form and `drill` say so).
+5. **The supervisor:** *"Seventeen of seventeen. Pass."* / *"The line at 03:05?"* / *"Not a relay."* / *"Drill data. Ignore it."* He hands back the torch. *"And this came for you. Sealed. From upstairs."* / *"Don't open it here."*
 
 Then P1: the letter, at home. The next morning, Central Station.
 

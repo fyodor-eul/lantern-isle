@@ -31,8 +31,13 @@ export function createUI(term) {
     if (face) $("dialog-face").src = face;
     dialog.classList.toggle("with-face", !!face);
     // [I], [Enter]... show as key caps
-    text.innerHTML = String(message).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))
+    // spoken (a name): the name, then the words in quotes. Narration (no name): italic, no quotes, a little dimmer.
+    const spoken = !!name && !needsInput && !String(message).includes("\n");
+    dialog.classList.toggle("narration", !name);
+    dialog.classList.toggle("speech", !!name);
+    const body = String(message).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))
       .replace(/\[([^\]\s]{1,7})\]/g, (_, k) => `<kbd>${k}</kbd>`);
+    text.innerHTML = spoken && !/^[“"]/.test(body) ? `“${body}”` : body;
     hint.textContent = "";
     status.textContent = "";
     status.className = "";

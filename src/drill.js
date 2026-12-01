@@ -1,0 +1,181 @@
+// The recertification drill (training, Relay Hall 7): what's on the practice machine, and the report form's lines.
+// Four parts, easy to hard. Every command's output fits 50 columns (phones).
+//
+// Each line is either
+//   answer: he finds something in the terminal and writes it on the form. ok(a) checks it; vm(a) asks the practice
+//           machine instead (a shell test, true on exit 0)
+//   action: he changes something on the machine; the game checks it (vm, a shell test) and ticks the line itself
+// ask: the question (on the form, and as the `drill` command prints it); `backticks` mark a command. hint: shown in red pencil after a wrong answer.
+
+export const DIR = "/tmp/drill";
+export const STATE = "/usr/local/share/drill";   // the questions and the current step (kept out of the drill folder, so ls -a stays clean)
+
+export const PARTS = [
+  { at: 0, title: "Finding your way" },
+  { at: 3, title: "Files" },
+  { at: 12, title: "Reading text" },
+  { at: 16, title: "Permissions, search, editing" },
+];
+
+const n = (a) => a.trim().toLowerCase().replace(/\s+/g, "");
+const one = (...ok) => (a) => ok.includes(n(a));
+const safe = (a) => /^[\w./-]+$/.test(a.trim()) ? a.trim().replace(/\/+$/, "") || "/" : null;
+
+export const DRILL = [
+  // --- Part 1: finding your way ---
+  { kind: "answer", label: "Present working directory", how: "pwd", ph: "/...",
+    ask: "Where are you right now? `pwd` prints the folder you're in.",
+    hint: "Type pwd in the terminal and press Enter. Copy what it prints.",
+    vm: (a) => { const p = safe(a); return p && p.startsWith("/") ? `[ -d '${p}' ]` : "false"; } },
+  { kind: "answer", label: "Names in the drill folder", how: "cd, ls", ph: "0",
+    ask: "Go to the drill folder from rack 7's tag (`cd`), then list it (`ls`). How many names does `ls` show?",
+    hint: "cd /tmp/drill, then ls. Count the names.",
+    vm: (a) => (/^\d+$/.test(n(a)) ? `[ "$(ls ${DIR} | wc -l)" -eq ${n(a)} ]` : "false") },
+  { kind: "answer", label: "Relay reporting a failure", how: "cat relay.log", ph: "R-..",
+    ask: "Read relay.log (`cat relay.log`). Which relay failed?",
+    hint: "cat relay.log, then look for FAIL.", ok: one("r-14", "r14", "14") },
+
+  // --- Part 2: files ---
+  { kind: "answer", label: "Hidden file in the drill folder", how: "ls -a", ph: ".name",
+    ask: "In the drill folder (/tmp/drill), one file is hidden: its name starts with a dot. `ls -a` shows it. What is it called?",
+    hint: "Wrong folder? cd /tmp/drill first, then ls -a. Not . or .. (those are the folder itself and the one above).", ok: one(".spare", "spare") },
+  { kind: "action", label: "Make a folder: archive", how: "mkdir",
+    ask: "Everything in this part happens in the drill folder (cd /tmp/drill). Make a folder called archive: `mkdir archive`",
+    hint: "cd /tmp/drill, then mkdir archive", vm: `[ -d ${DIR}/archive ]` },
+  { kind: "answer", label: "Owner of relay.log", how: "ls -l", ph: "name",
+    ask: "`ls -l` shows the details: permissions, owner, group, size, date. Who owns relay.log?",
+    hint: "ls -l relay.log. The owner is the first name after the permissions and the 1.", ok: one("hale") },
+  { kind: "action", label: "Copy relay.log into archive", how: "cp",
+    ask: "Copy relay.log into archive: `cp relay.log archive/` (the original stays where it is)",
+    hint: "In /tmp/drill: cp relay.log archive/", vm: `[ -f ${DIR}/archive/relay.log ] && [ -f ${DIR}/relay.log ]` },
+  { kind: "answer", label: "Owner of the copy", how: "ls -l archive", ph: "name",
+    ask: "Who owns the copy? `ls -l archive`. Look at its date too.",
+    hint: "A plain cp makes a new file: it belongs to whoever copied it, dated now. Who are you? (whoami)",
+    vm: (a) => (/^[a-z_][\w-]*$/.test(a.trim()) ? `[ "$(stat -c %U ${DIR}/archive/relay.log)" = '${a.trim()}' ]` : "false") },
+  { kind: "action", label: "Copy, keeping date and mode", how: "cp -p",
+    ask: "Copy it again, keeping its date and permissions: `cp -p relay.log archive/relay.kept`. Check `ls -l archive`: the date is kept, the owner isn't. Only root can keep the owner.",
+    hint: "cp -p relay.log archive/relay.kept, then ls -l archive: same date as the original.",
+    vm: `[ -f ${DIR}/archive/relay.kept ] && [ "$(stat -c %Y ${DIR}/relay.log)" = "$(stat -c %Y ${DIR}/archive/relay.kept)" ]` },
+  { kind: "action", label: "Copy as root, keeping the owner", how: "sudo cp -a",
+    ask: "As root, keep everything, owner too: `sudo cp -a relay.log archive/relay.full`. Then `ls -l archive`: hale's.",
+    hint: "sudo runs one command as root. cp -a keeps everything: owner, group, date, permissions.",
+    // a machine without sudo: the same lesson with su (the root password is set for the drill: ROOT_PW)
+    askSu: "As root, keep everything, owner too: `su -c 'cp -a relay.log archive/relay.full'` (root password: relay7). Then `ls -l archive`: hale's.",
+    hintSu: "su -c runs one command as root; it asks for root's password: relay7. cp -a keeps everything: owner, group, date, permissions.",
+    vm: `[ "$(stat -c %U ${DIR}/archive/relay.full 2>/dev/null)" = hale ]` },
+  { kind: "action", label: "Rename roster.txt to roster.old", how: "mv",
+    ask: "Rename roster.txt to roster.old: `mv roster.txt roster.old`",
+    hint: "In /tmp/drill: mv roster.txt roster.old (mv old-name new-name)", vm: `[ -f ${DIR}/roster.old ] && [ ! -e ${DIR}/roster.txt ]` },
+  { kind: "action", label: "Delete junk.tmp", how: "rm",
+    ask: "Delete junk.tmp: `rm junk.tmp` (careful: there's no undo)",
+    hint: "In /tmp/drill: rm junk.tmp", vm: `[ ! -e ${DIR}/junk.tmp ] && [ -f ${DIR}/relay.log ]` },
+
+  // --- Part 3: reading text ---
+  { kind: "answer", label: "Time on the last line of relay.log", how: "tail", ph: "00:00",
+    ask: "Still in /tmp/drill. Show only the last line of relay.log: `tail -n 1 relay.log`. What time is on it?",
+    hint: "tail -n 1 relay.log prints the last line.", ok: one("04:00", "4:00", "0400") },
+  { kind: "answer", label: "What every FAIL line says", how: "grep", ph: "...",
+    ask: "Show only the lines with FAIL: `grep FAIL relay.log`. What does each one say after FAIL?",
+    hint: "grep FAIL relay.log. Read the words at the end.", ok: one("nocarrier") },
+  { kind: "answer", label: "Number of FAIL lines", how: "grep | wc -l", ph: "0",
+    ask: "Count the FAIL lines: `grep FAIL relay.log | wc -l`. The | sends one command's output into the next.",
+    hint: "grep FAIL relay.log | wc -l", ok: one("4", "four") },
+  { kind: "answer", label: "Time on the line that isn't a relay", how: "grep -v", ph: "00:00",
+    ask: "Hide every relay line: `grep -v R- relay.log`. One line isn't the title. What time is on it?",
+    hint: "grep -v shows the lines that DON'T match.", ok: one("03:05", "3:05", "0305") },
+
+  // --- Part 4: permissions, search, editing ---
+  { kind: "answer", label: "Code printed by check.sh", how: "chmod, ./", ph: "0000",
+    ask: "In /tmp/drill, check.sh won't run. Make it runnable (`chmod +x check.sh`), then run it (`./check.sh`). What code does it print?",
+    hint: "ls -l shows no x. chmod +x check.sh, then ./check.sh", ok: one("7731") },
+  { kind: "answer", label: "What token.txt says", how: "find", ph: "...",
+    ask: "token.txt is somewhere under vault/. Find it (`find vault -name token.txt`), then `cat` it. What does it say?",
+    hint: "find vault -name token.txt prints its path. cat that path.", ok: one("k-519", "k519") },
+  { kind: "action", label: "config.txt: OLD-7 → HALL-7", how: "sed -i",
+    ask: "config.txt still says OLD-7. Change every OLD-7 to HALL-7: `sed -i 's/OLD-7/HALL-7/g' config.txt`",
+    hint: "sed -i 's/OLD-7/HALL-7/g' config.txt, then cat it.",
+    vm: `grep -q HALL-7 ${DIR}/config.txt && ! grep -q OLD-7 ${DIR}/config.txt` },
+  { kind: "answer", label: "Who worked over 40 hours", how: "awk", ph: "NAME",
+    ask: "duty.txt: a name and hours on each line. Who worked over 40? `awk '$2 > 40' duty.txt`",
+    hint: "awk '$2 > 40' duty.txt: $2 is the second column.", ok: one("voss") },
+  { kind: "action", label: "notice.txt: closing time 22:00", how: "nano",
+    ask: "The hall closes at 22:00 now. Fix notice.txt in an editor: `nano notice.txt`. Save: Ctrl+O, Enter. Leave: Ctrl+X.",
+    hint: "nano notice.txt; change 23:00 to 22:00; Ctrl+O, Enter, Ctrl+X. (No nano? vi: i, edit, Esc, :wq)",
+    vm: `grep -q 22:00 ${DIR}/notice.txt && ! grep -q 23:00 ${DIR}/notice.txt` },
+];
+export const DRILL_TOTAL = DRILL.length;
+export const ROOT_PW = "relay7";
+// the question text for this machine: root = "sudo" | "su"
+export const askOf = (d, root) => (root === "su" && d.askSu) || d.ask;
+export const hintOf = (d, root) => (root === "su" && d.hintSu) || d.hint;
+// the questions, one a line, for the drill command (written by the installer, which knows which root it got)
+export const questions = (root) => DRILL.map((d) => askOf(d, root).replace(/`/g, "")).join("\n");
+
+// run as root after the files are written (and after the drill folder is given to his account): relay.log belongs
+// to a colleague, Hale, and is dated the night of report 0312, so ls -l and the cp flags have something to show
+export const SETUP = [
+  "id hale >/dev/null 2>&1 || adduser -D -H -s /sbin/nologin hale",
+  `chown hale:hale ${DIR}/relay.log 2>/dev/null || chown hale ${DIR}/relay.log; chmod 644 ${DIR}/relay.log; touch -t 202603120305 ${DIR}/relay.log`,
+];
+
+// the supervisor, across the hall, as each part is finished (index: the part just done)
+export const PART_DONE = [
+  [["Supervisor", "Part one. Fine. Files next: make, copy, move, delete."]],
+  [["Supervisor", "Files. Good. Now reading. Most of this job is reading logs."]],
+  [["Supervisor", "Last part. Permissions, finding things, fixing things. Take your time."]],
+];
+
+export const FILES = {
+  [`${DIR}/readme.txt`]: `Brightline recertification drill.
+Find the answers here, in the shell.
+Write them on the Report form (side panel).
+Type  drill  to see the next question.
+
+Some RHEL commands on this machine (systemctl,
+dnf, nmcli, SELinux tools) are practice
+simulators: real effects, RHEL's output.
+See their --help.`,
+  [`${DIR}/relay.log`]: `RELAY HALL 7 · DRILL LOG
+01:00  R-12  OK
+01:00  R-13  OK
+01:00  R-14  FAIL  no carrier
+02:00  R-12  OK
+02:00  R-13  OK
+02:00  R-14  FAIL  no carrier
+03:00  R-12  OK
+03:00  R-13  OK
+03:00  R-14  FAIL  no carrier
+03:05  LOGIN  wst-1  (unlisted)
+04:00  R-12  OK
+04:00  R-13  OK
+04:00  R-14  FAIL  no carrier`,
+  [`${DIR}/roster.txt`]: `On shift, Relay Hall 7:
+  desk 41   ELIAS
+  desk 42   (empty)
+  desk 43   (empty)`,
+  [`${DIR}/junk.tmp`]: `scratch. delete me.`,
+  [`${DIR}/.spare`]: `Spare key: locker 9.`,
+  [`${DIR}/check.sh`]: `#!/bin/sh
+echo "SELF-TEST OK."
+echo "CODE 7731"`,
+  [`${DIR}/vault/2024/q3/token.txt`]: `K-519`,
+  [`${DIR}/vault/2023/readme`]: `Nothing here.`,
+  [`${DIR}/config.txt`]: `hall=OLD-7
+relay.prefix=R-
+route.default=OLD-7/main
+route.backup=OLD-7/spare`,
+  [`${DIR}/duty.txt`]: `ELIAS 38
+HALE 36
+VOSS 44
+KERR 40`,
+  [`${DIR}/notice.txt`]: `RELAY HALL 7
+The hall closes at 23:00.
+Sign out at the desk.`,
+  "/usr/local/bin/drill": `#!/bin/sh
+S=${STATE}; n=$(cat $S/step 2>/dev/null || echo 0)
+t=$(wc -l < $S/q)
+if [ "$n" -ge "$t" ]; then echo "Drill complete: $t of $t."; echo "Report to the supervisor."; exit 0; fi
+echo "DRILL $((n+1)) of $t"
+sed -n "$((n+1))p" $S/q | fold -s -w 50
+echo "Write the answer on the Report form."`,
+};
