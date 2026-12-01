@@ -8,7 +8,7 @@
 # Safe to run again.   Options: --no-packages (skip step 1)   FIREWALLD=1 (also install firewalld)
 set -e
 cd "$(dirname "$0")"
-PLAYER=${PLAYER:-$(ls /home | head -n 1)}
+PLAYER=${PLAYER:-keeper}
 say() { printf '\n== %s\n' "$*"; }
 
 if [ "$1" != --no-packages ]; then
@@ -19,7 +19,10 @@ if [ "$1" != --no-packages ]; then
     udhcpc -i eth0 -n -q -t 5 || { echo "No network. Open the game with ?build&net, or run: sh setup.sh --no-packages"; exit 1; }
   fi
   v=$(cut -d. -f1,2 /etc/alpine-release)
-  grep -q community /etc/apk/repositories || echo "https://dl-cdn.alpinelinux.org/alpine/v$v/community" >> /etc/apk/repositories
+  # Alpine's two online repositories (a fresh install may only know the CD): main has bash, sudo, openssh...
+  for r in main community; do
+    grep -q "^https\{0,1\}://.*/v$v/$r\$" /etc/apk/repositories || echo "https://dl-cdn.alpinelinux.org/alpine/v$v/$r" >> /etc/apk/repositories
+  done
   apk update
   # bash and the GNU-style tools the lessons use; sudo; an editor; ssh (client and server); iproute2 for ip netns and
   # ss; curl, rsync, jq. (BusyBox covers ls, grep, sed, awk, find, tar, top, free, df, du, ps.)
@@ -28,11 +31,25 @@ if [ "$1" != --no-packages ]; then
 fi
 
 say "the player's account: $PLAYER"
-if [ -n "$PLAYER" ] && id "$PLAYER" >/dev/null 2>&1; then
+# the machine's name first (services stamp it into the journal when they start)
+hostname lighthouse; echo lighthouse > /etc/hostname
+if ! id "$PLAYER" >/dev/null 2>&1; then
+  adduser -D -s /bin/bash "$PLAYER"
+  # a password for ssh between the island's hosts: PLAYER_PW=... sh setup.sh, or set it after with: passwd keeper
+  if [ -n "$PLAYER_PW" ]; then echo "$PLAYER:$PLAYER_PW" | chpasswd; else echo "NOTE: $PLAYER has no password yet: passwd $PLAYER"; fi
+fi
+if id "$PLAYER" >/dev/null 2>&1; then
   addgroup "$PLAYER" wheel 2>/dev/null || true
   mkdir -p /etc/sudoers.d
   # wheel may use sudo without a password (the story decides passwords later)
   echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/wheel; chmod 440 /etc/sudoers.d/wheel
+  # sudo reads /etc/sudoers.d only if /etc/sudoers says so
+  if command -v sudo >/dev/null && ! grep -Eq '^[@#]includedir /etc/sudoers.d' /etc/sudoers; then
+    echo '@includedir /etc/sudoers.d' >> /etc/sudoers
+  fi
+  if command -v visudo >/dev/null; then visudo -c >/dev/null || echo "WARNING: visudo -c found a problem in the sudoers files"; fi
+  # check: the player can become root
+  su -s /bin/sh -c 'sudo -n true' "$PLAYER" && echo "sudo works for $PLAYER" || echo "WARNING: sudo doesn't work for $PLAYER yet"
 fi
 
 say "practice simulator"
@@ -64,6 +81,12 @@ say "the island's machines"
 island-net init
 
 say "at boot"
+# the game's hidden root shell on the second serial port (checker.js, installSim): at every boot
+# (a root shell, not a login prompt: replace whatever runs there)
+if ! grep -qx 'ttyS1::respawn:/bin/sh' /etc/inittab; then
+  sed -i '/^ttyS1:/d' /etc/inittab; echo 'ttyS1::respawn:/bin/sh' >> /etc/inittab
+  kill -HUP 1; pkill -f 'getty.*ttyS1' 2>/dev/null || true
+fi
 mkdir -p /etc/local.d
 cat > /etc/local.d/sim.start <<'EOF'
 #!/bin/sh
@@ -79,4 +102,13 @@ say "starting it now"
 /etc/local.d/sim.start
 island-net status
 systemctl list-units
-echo; echo "Done. Check: free -m (memory), then save the snapshot: saveState() in the browser console."
+cat <<EOF
+
+Done. Before saving the snapshot:
+  passwd $PLAYER                      (if it has no password yet)
+  free -m                             (memory left)
+  ip link set eth0 down; rmmod virtio_net
+  exit, then log in as $PLAYER; cd ~; clear
+Then saveState() in the browser console, and:
+  zstd -19 -f ~/Downloads/state.bin -o public/state.bin.zst
+EOF

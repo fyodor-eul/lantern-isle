@@ -57,15 +57,23 @@ host for a chapter: a line in island.conf, then `island-net init` and `island-ne
 ## Building the image (build mode)
 
 1. `npx vite`, then open **localhost:5173/?build&net** (a fresh boot with a network card through v86's public relay;
-   `&net=wss://...` or `&net=fetch` for another).
-2. When it has booted, in the browser console: `await installSim()`. The files go into `/opt/lantern-sim` through
-   the hidden root shell, then `setup.sh` runs; its output shows in the terminal. It installs the packages, gives
-   the player's account sudo (wheel, no password for now), installs the simulator, creates the island's hosts, and
-   starts everything (and at every boot: `/etc/local.d/sim.start`).
-   Without a network: `await installSim({ packages: false })` (no apk; sshd and the hosts need openssh and iproute2).
-   firewalld too: `await installSim({ firewalld: true })`.
-3. Check memory: `free -m` (the hosts and their sshd should leave plenty of the 128 MB; firewalld is the heavy one).
-4. `saveState()` in the console, then compress it to `public/state.bin.zst` as before.
+   `&net=wss://...` or `&net=fetch` for another). Log in as root in the terminal.
+2. If the image's serial port 2 has a login prompt instead of a shell (installSim() says so), in the terminal:
+   `sed -i '/^ttyS1:/d' /etc/inittab; echo 'ttyS1::respawn:/bin/sh' >> /etc/inittab; kill -HUP 1; pkill -f 'getty.*ttyS1'`
+3. In the browser console: `await installSim({ password: "..." })` (keeper's password, for ssh between hosts).
+   The files go into `/opt/lantern-sim` through the hidden root shell, then `setup.sh` runs; its output shows in the
+   terminal. It adds Alpine's main and community repositories, installs the packages, names the machine
+   `lighthouse`, creates `keeper` (sudo through wheel, no password for now), installs the simulator, creates the
+   island's hosts, puts the root shell on serial port 2, and starts everything (and at every boot).
+   Without a network: `installSim({ packages: false })` (no apk; sshd and the hosts need openssh and iproute2).
+   firewalld too: `installSim({ firewalld: true })`.
+4. Before saving (setup.sh prints this too): `free -m`; `ip link set eth0 down; rmmod virtio_net`; `exit` and log
+   in as keeper; `cd ~; clear`.
+5. `saveState()` in the console, then `zstd -19 -f ~/Downloads/state.bin -o public/state.bin.zst`
+   (back up the old one first: `cp public/state.bin.zst public/state.bin.zst.old`).
+
+The machine has the same network card (virtio) in every mode: a snapshot restores only into the hardware it was
+saved with. (Snapshots from before this change had an NE2000 and no longer load.)
 
 ## Tests
 
@@ -75,6 +83,10 @@ them), nmcli on a real interface, ssh into the weather host, port forwarding, ho
 Alpine image itself (apk, OpenRC boot, BusyBox versions in the image), which build mode checks.
 
 ## Still to do
+
+- Rebuild the image with `installSim()` (real `sudo` for the drill's line 10: `sudo cp -a` keeps `hale hale`).
+- Story idea: a moment where `sudo` is refused (*"keeper is not in the sudoers file. This incident will be
+  reported."*) because the island's admin limited it. Real rules, as part of the investigation; no fake root.
 
 - A "reset this machine" option, and per-puzzle resets.
 - The island chapters' skills map: which chapter teaches which command, and which hosts and packages it needs.

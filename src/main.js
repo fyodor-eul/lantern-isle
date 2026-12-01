@@ -763,6 +763,7 @@ const termLoad = (() => {
 })();
 async function openDrillTerminal() {
   ui.openTerminal();
+  if (BUILD) { termLoad.hide(); return; }       // build mode: the plain terminal (no drill files in the image)
   if (drillReport.active()) showTab("report");                          // the report form beside the terminal
   if (drillReady) { termLoad.hide(); return; }
   termLoad.show();

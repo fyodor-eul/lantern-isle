@@ -29,13 +29,18 @@ async function gzipBase64(text) {
 }
 
 export function setupSimkit(checker) {
-  window.installSim = async ({ packages = true, firewalld = false } = {}) => {
+  window.installSim = async ({ packages = true, firewalld = false, password = "" } = {}) => {
     const shar = await shellArchive();
     const b64 = await gzipBase64(shar);
     const chunks = b64.match(/.{1,150}/g);
     console.log(`simulator: ${Object.keys(FILES).length} files, ${shar.length} bytes, ${chunks.length} pieces`);
     const run = async (cmd) => { if (!(await checker.run(cmd, 15000))) throw new Error(`failed: ${cmd.slice(0, 80)}`); };
-    await run("true");
+    if (!(await checker.run("true", 5000))) {
+      console.log("simulator: no answer from the hidden root shell (serial port 2). In the terminal, as root:\n" +
+        "  sed -i '/^ttyS1:/d' /etc/inittab; echo 'ttyS1::respawn:/bin/sh' >> /etc/inittab; kill -HUP 1; pkill -f 'getty.*ttyS1'\n" +
+        "then run installSim() again.");
+      return "waiting for the hidden root shell";
+    }
     await run("rm -rf /opt/lantern-sim /tmp/sim.b64; mkdir -p /opt/lantern-sim; : > /tmp/sim.b64");
     for (let i = 0; i < chunks.length; i++) {
       await run(`printf '%s' ${chunks[i]} >> /tmp/sim.b64`);
@@ -45,7 +50,8 @@ export function setupSimkit(checker) {
     await run("[ -x /opt/lantern-sim/sim/bin/systemctl ] && [ -f /opt/lantern-sim/setup.sh ]");
     console.log("simulator: copied to /opt/lantern-sim. Running setup.sh (its output is in the terminal)...");
     const opts = (packages ? "" : " --no-packages");
-    await run(`(cd /opt/lantern-sim && ${firewalld ? "FIREWALLD=1 " : ""}sh setup.sh${opts} 2>&1 | tee /var/log/lantern-setup.log > /dev/ttyS0) &`);
+    const env = `${firewalld ? "FIREWALLD=1 " : ""}${password ? `PLAYER_PW='${password.replace(/'/g, "")}' ` : ""}`;
+    await run(`(cd /opt/lantern-sim && ${env}sh setup.sh${opts} 2>&1 | tee /var/log/lantern-setup.log > /dev/ttyS0) &`);
     return "setup.sh is running: watch the terminal. When it says Done: saveState()";
   };
 }

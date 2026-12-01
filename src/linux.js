@@ -29,7 +29,9 @@ export function startLinux() {
     disable_keyboard: true,   // the game and xterm.js handle the keyboard
     disable_mouse: true,      // don't grab the mouse or block right-click
     ...(BUILD ? {} : { initial_state: { url: "/state.bin.zst" } }),
-    ...(NET ? { net_device: { type: "virtio", relay_url: NET } } : {}),
+    // the same network card in every mode (a snapshot only restores into the hardware it was saved with):
+    // virtio, connected to a relay only in ?build&net
+    net_device: { type: "virtio", ...(NET ? { relay_url: NET } : {}) },
     autostart: true,
   });
 
