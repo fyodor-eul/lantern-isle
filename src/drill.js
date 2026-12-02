@@ -1,14 +1,15 @@
-// The recertification drill (training, Relay Hall 7): what's on the practice machine, and the report form's lines.
+// Elias's shift on the relay floor (training, Relay Hall 7): what's on the bench machine, and the shift-log form's lines.
 // Four parts, easy to hard. Every command's output fits 50 columns (phones).
 //
 // Each line is either
 //   answer: he finds something in the terminal and writes it on the form. ok(a) checks it; vm(a) asks the practice
 //           machine instead (a shell test, true on exit 0)
 //   action: he changes something on the machine; the game checks it (vm, a shell test) and ticks the line itself
-// ask: the question (on the form, and as the `drill` command prints it); `backticks` mark a command. hint: shown in red pencil after a wrong answer.
+// ask: the question (on the form, and as the `shift` command prints it); `backticks` mark a command. hint: shown in red pencil after a wrong answer.
 
 export const DIR = "/tmp/drill";
-export const STATE = "/usr/local/share/drill";   // the questions and the current step (kept out of the drill folder, so ls -a stays clean)
+export const STATE = "/usr/local/share/drill";   // the questions and the current step (kept out of the working folder, so ls -a stays clean)
+export const CMD = "shift";                        // the command the player types for the next task on the shift list
 
 export const PARTS = [
   { at: 0, title: "Finding your way" },
@@ -126,16 +127,15 @@ export const PART_DONE = [
 ];
 
 export const FILES = {
-  [`${DIR}/readme.txt`]: `Brightline recertification drill.
-Find the answers here, in the shell.
-Write them on the Report form (side panel).
-Type  drill  to see the next question.
+  [`${DIR}/readme.txt`]: `Relay Hall 7 — shift worklist.
+The job's in the shell. Note what you find
+on the Shift Log (side panel) as you go.
+Type  ${CMD}  for the next task.
 
-Some RHEL commands on this machine (systemctl,
-dnf, nmcli, SELinux tools) are practice
-simulators: real effects, RHEL's output.
-See their --help.`,
-  [`${DIR}/relay.log`]: `RELAY HALL 7 · DRILL LOG
+Some RHEL commands here (systemctl, dnf,
+nmcli, SELinux tools) are bench simulators:
+real effects, RHEL's output. See their --help.`,
+  [`${DIR}/relay.log`]: `RELAY HALL 7 · SHIFT LOG
 01:00  R-12  OK
 01:00  R-13  OK
 01:00  R-14  FAIL  no carrier
@@ -171,11 +171,11 @@ KERR 40`,
   [`${DIR}/notice.txt`]: `RELAY HALL 7
 The hall closes at 23:00.
 Sign out at the desk.`,
-  "/usr/local/bin/drill": `#!/bin/sh
+  [`/usr/local/bin/${CMD}`]: `#!/bin/sh
 S=${STATE}; n=$(cat $S/step 2>/dev/null || echo 0)
 t=$(wc -l < $S/q)
-if [ "$n" -ge "$t" ]; then echo "Drill complete: $t of $t."; echo "Report to the supervisor."; exit 0; fi
-echo "DRILL $((n+1)) of $t"
+if [ "$n" -ge "$t" ]; then echo "Shift done: $t of $t."; echo "Sign off with the supervisor."; exit 0; fi
+echo "TASK $((n+1)) of $t"
 sed -n "$((n+1))p" $S/q | fold -s -w 50
-echo "Write the answer on the Report form."`,
+echo "Note it on the Shift Log."`,
 };

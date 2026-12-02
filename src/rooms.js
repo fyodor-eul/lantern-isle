@@ -22,7 +22,7 @@ export const CITY_ROOMS = {
   training: {
     title: "Relay Hall 7", width: 542, spawn: 34, bg: "relayhall", journey: true, noBag: true, wall: 0x262a30, floor: 0x17181b,
     things: { supervisor: { x: 120, label: "Supervisor", reach: 44 }, locker: { x: 505, label: "Equipment locker" },
-              rack: { x: 432, label: "Rack 7: the tag" }, console: { x: 300, label: "Practice console" } },
+              rack: { x: 432, label: "Rack 7: the tag" }, console: { x: 300, label: "Relay console" } },
     npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
     triggers: [{ id: "tr_brief", x: 92 }],
   },

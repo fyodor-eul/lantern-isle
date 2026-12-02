@@ -12,7 +12,7 @@ import { openNewspaper, openNotebook, paperOpen } from "./newspaper.js";
 import { workOrders, fieldNotes, openFieldNotes, fieldNotesOpen } from "./records.js";
 import { setupDrawer, drawerOpen, showTab } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
-import { DRILL, DRILL_TOTAL, PARTS, PART_DONE, FILES as DRILL_FILES, DIR as DRILL_DIR, STATE as DRILL_STATE, SETUP as DRILL_SETUP, ROOT_PW, askOf, hintOf, questions as drillQuestions } from "./drill.js";
+import { DRILL, DRILL_TOTAL, PARTS, PART_DONE, FILES as DRILL_FILES, DIR as DRILL_DIR, STATE as DRILL_STATE, SETUP as DRILL_SETUP, ROOT_PW, CMD as DRILL_CMD, askOf, hintOf, questions as drillQuestions } from "./drill.js";
 
 const { emulator, term, activity, BUILD } = startLinux();
 const checker = createChecker(emulator);
@@ -36,7 +36,7 @@ setupDrawer({
     return /TICKETS/.test(t) ? "Tickets" : /KIOSK/.test(t) ? "Kiosk" : /DEPARTURES/.test(t) ? "Board" : /BRIGHTLINE/.test(t) ? "Message" : "Shop";
   },
   endShop: () => closePanel(),
-  extraTab: () => (drillReport.active() ? { id: "report", label: "Report", el: drillReport.el } : null),
+  extraTab: () => (drillReport.active() ? { id: "report", label: "Shift log", el: drillReport.el } : null),
 });
 // laptops: docked like VS Code (style.css). The right sidebar is the Orders | Notes drawer; the bottom panel has two
 // tabs, Inventory and Terminal. Whatever is open takes its own space and the game area shrinks to fit.
@@ -589,27 +589,27 @@ function arrive() {                                  // off the train: the night
   city.time = 19 * 60 + 41; city.chapter = "saltgate"; city.boarded = false;
   saveCity(); setPhase("saltgate"); window.goRoom("saltgate");
 }
-// The training drill (after the opening cards, before the letter): Relay Hall 7, the day before the journey.
+// The opening shift (after the opening cards, before the letter): Relay Hall 7, the day before the journey.
 const TR_BRIEF = [
-  ["Supervisor", "Technician. Recertification. Once a year, same as everyone."],
-  ["Supervisor", "A torch from the equipment locker. The drill folder is written on rack 7's tag. Then the practice console."],
-  ["Supervisor", "Four parts. Easy to hard. Fill in the report as you go."],
-  ["Supervisor", "The practice machine is old stock. A lighthouse relay image. Keeper account. Don't ask."],
+  ["Supervisor", "Technician. Your floor. Start-of-shift checks, same as every night."],
+  ["Supervisor", "A torch from the equipment locker. The night's folder is on rack 7's tag. Then the console."],
+  ["Supervisor", "Four parts. Work down the list. Note each one on the shift log as you go."],
+  ["Supervisor", "Bench machine's old stock tonight. A lighthouse relay image. Keeper account. Don't ask."],
   ["Elias", "Yes, supervisor."],
 ];
 const TR_END = [
-  ["Supervisor", "Every line. Pass."],
+  ["Supervisor", "Whole list. Clean shift."],
   ["Supervisor", "The line at 03:05?"],
   ["Elias", "Not a relay."],
-  ["Supervisor", "Drill data. Ignore it."],
+  ["Supervisor", "Floor noise. Leave it."],
   ["", "He hands back the torch."],
   ["Supervisor", "And this came for you. Sealed. From upstairs."],
   ["", "A Brightline envelope. His name, typed."],
   ["Supervisor", "Don't open it here."],
 ];
-// The drill (drill.js) runs in the VM: a small command (drill) and the practice files in /tmp/drill, written through the
-// hidden root shell (checker.js) when he first sits down. He works in the shell and fills in the report form, a paper
-// form in its own tab of the side panel ("Report"): answer lines he writes in (Enter); action lines (make, copy, edit...)
+// The shift (drill.js) runs in the VM: a small command (shift) and the working files in /tmp/drill, written through the
+// hidden root shell (checker.js) when he first sits down. He works in the shell and fills in the shift log, a paper
+// form in its own tab of the side panel ("Shift log"): answer lines he writes in (Enter); action lines (make, copy, edit...)
 // tick themselves when the game sees the change on the machine. Done: signed and stamped.
 let drillShown = false;
 const drillReport = (() => {
@@ -658,9 +658,9 @@ const drillReport = (() => {
     const hadFocus = paper.contains(document.activeElement);
     const done = n >= DRILL_TOTAL;
     let html =
-      `<div class="rp-top"><span class="rp-brand">BRIGHTLINE</span><span>FORM RH-7/R</span></div>` +
-      `<div class="rp-title">Recertification Report</div>` +
-      `<div class="rp-sub">Relay technicians · annual · practice machine</div>` +
+      `<div class="rp-top"><span class="rp-brand">BRIGHTLINE</span><span>RH-7 · SHIFT LOG</span></div>` +
+      `<div class="rp-title">Relay Floor — Shift Log</div>` +
+      `<div class="rp-sub">Relay Hall 7 · start-of-shift checks</div>` +
       `<div class="rp-meta"><span>Technician <u class="rp-ink">Elias</u></span><span>Hall <u>7</u></span><span>Desk <u>41</u></span></div>`;
     DRILL.forEach((d, i) => {
       const part = PARTS.findIndex((p) => p.at === i);
@@ -722,12 +722,12 @@ async function installDrill(progress = () => {}) {
     flush();
     return out;
   });
-  // his account owns the drill files (so he can chmod, edit, delete them); check.sh starts without its x
-  cmds.push(`chmod 755 /usr/local/bin/drill; chmod -R a+rwX ${DRILL_DIR}; chmod 644 ${DRILL_DIR}/check.sh`);
+  // his account owns the working files (so he can chmod, edit, delete them); check.sh starts without its x
+  cmds.push(`chmod 755 /usr/local/bin/${DRILL_CMD}; chmod -R a+rwX ${DRILL_DIR}; chmod 644 ${DRILL_DIR}/check.sh`);
   cmds.push(`u=$(ls /home | head -n 1); [ -n "$u" ] && chown -R "$u" ${DRILL_DIR}; true`);
   cmds.push(...DRILL_SETUP);
   cmds.push(`echo ${city.flags.tr_step || 0} > ${DRILL_STATE}/step; chmod 644 ${DRILL_STATE}/q ${DRILL_STATE}/step`);
-  cmds.push(`[ -x /usr/local/bin/drill ] && grep -q R-14 ${DRILL_DIR}/relay.log && [ -f ${DRILL_DIR}/vault/2024/q3/token.txt ]`);
+  cmds.push(`[ -x /usr/local/bin/${DRILL_CMD} ] && grep -q R-14 ${DRILL_DIR}/relay.log && [ -f ${DRILL_DIR}/vault/2024/q3/token.txt ]`);
   drillInstalling = (async () => {
     // the machine is up? Then: sudo there, or su (with a known root password) instead
     if (!(await checker.run("true", 6000))) return false;
@@ -752,11 +752,11 @@ async function installDrill(progress = () => {}) {
 const termLoad = (() => {
   const box = document.createElement("div");
   box.id = "tload";
-  box.innerHTML = `<div class="tl-t">Connecting to the practice machine</div><div class="tl-bar"><div></div></div><div class="tl-s"></div>`;
+  box.innerHTML = `<div class="tl-t">Connecting to the bench machine</div><div class="tl-bar"><div></div></div><div class="tl-s"></div>`;
   document.querySelector("#terminal-panel .crt-screen").appendChild(box);
   const bar = box.querySelector(".tl-bar div"), sub = box.querySelector(".tl-s");
   return {
-    show(text = "Connecting to the practice machine") { box.querySelector(".tl-t").textContent = text; box.classList.add("on"); this.set(0, ""); },
+    show(text = "Connecting to the bench machine") { box.querySelector(".tl-t").textContent = text; box.classList.add("on"); this.set(0, ""); },
     set(f, s) { bar.style.width = `${Math.round(f * 100)}%`; sub.textContent = s ?? `${Math.round(f * 100)}%`; },
     hide() { box.classList.remove("on"); },
   };
@@ -772,14 +772,14 @@ async function openDrillTerminal() {
       termLoad.set(1, "Ready.");
       setTimeout(() => {
         termLoad.hide();
-        if (!drillShown) { drillShown = true; emulator.serial0_send("clear; drill\n"); }
+        if (!drillShown) { drillShown = true; emulator.serial0_send(`clear; ${DRILL_CMD}\n`); }
       }, 350);
       return;
     }
     termLoad.set(0, "The machine is still starting...");                 // booting: wait and try again
     await new Promise((r) => setTimeout(r, 2500));
   }
-  termLoad.set(0, "No answer from the practice machine. Close the terminal ([Esc]) and try again.");
+  termLoad.set(0, "No answer from the bench machine. Close the terminal ([Esc]) and try again.");
 }
 function startTraining() {
   inPrologue = false; setPhase("training");
@@ -790,7 +790,7 @@ function endTraining() {
   const f = city.flags;
   say(TR_END, () => {
     f.tr_done = true; city.take("torch", city.inv.torch || 1); city.torchOn = false; city.sel = -1;
-    checker.run(`rm -rf ${DRILL_DIR} ${DRILL_STATE} /usr/local/bin/drill /etc/sudoers.d/drill`);
+    checker.run(`rm -rf ${DRILL_DIR} ${DRILL_STATE} /usr/local/bin/${DRILL_CMD} /etc/sudoers.d/drill`);
     saveCity(); theLetter();
   });
 }
@@ -818,10 +818,10 @@ function trainingInteract(name) {
       ["", MOBILE ? "It's on your bar now. Tap its slot to hold it; double-tap to switch it on." : "It's on your bar now. Press its number [1]–[9] to hold it; [F] switches it on."]]);
   }
   if (name === "rack") {
-    if (f.tr_tag) return say([["", "RACK 7 · DRILL FILES: /tmp/drill"]]);
+    if (f.tr_tag) return say([["", "RACK 7 · SHIFT FILES: /tmp/drill"]]);
     if (city.held() === "torch" && city.torchOn) {
       f.tr_tag = true; saveCity();
-      return say([["", "In the torch light, the tag: RACK 7 · DRILL FILES: /tmp/drill"]]);
+      return say([["", "In the torch light, the tag: RACK 7 · SHIFT FILES: /tmp/drill"]]);
     }
     if (city.held() === "torch") return say([["", MOBILE ? "Switch it on: double-tap the torch." : "Switch it on: [F]."]]);
     return say([["", "Rack 7. The tag is in the dark between the racks. Too dark to read."]]);
@@ -892,12 +892,12 @@ const NIGHT_DONE = { note: true, room: true, called: true, met: true, checkin: t
 const JOURNEY = (time, inv, extra = {}) => ({ time, money: 40, inv: { ...inv }, ...extra });
 const JUMPS = {
   title:      ["The title card, a brand-new game", null],
-  opening:    ["The opening cards (title, cold open, Lantern Isle), then the training drill", { phase: "intro", room: "concourse" }],
-  training:   ["Relay Hall 7: the recertification drill, from the start", { phase: "training", room: "training",
+  opening:    ["The opening cards (title, cold open, Lantern Isle), then the opening shift", { phase: "intro", room: "concourse" }],
+  training:   ["Relay Hall 7: Elias's shift, from the start", { phase: "training", room: "training",
                 city: JOURNEY(T(17, 20), {}, { chapter: "training", flags: {} }) }],
-  drill:      ["The drill at the practice console (torch read, tag known)", { phase: "training", room: "training",
+  drill:      ["The shift at the console (torch read, tag known)", { phase: "training", room: "training",
                 city: JOURNEY(T(17, 35), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true } }) }],
-  letter:     ["The end of the drill: the supervisor and the letter", { phase: "training", room: "training",
+  letter:     ["The end of the shift: the supervisor and the letter", { phase: "training", room: "training",
                 city: JOURNEY(T(17, 50), { torch: 1 }, { chapter: "training", flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: DRILL_TOTAL } }) }],
   station:    ["Central Station concourse, 06:52, ₡40, no ticket", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}) }],
   rich:       ["The concourse with ₡500, to try the shop and the bag", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}, { money: 500 }) }],

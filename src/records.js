@@ -28,19 +28,19 @@ const ORDERS = [
       ];
       return [["Report to the supervisor", done || f.tr_brief, "The grey-haired man by the door, at the left end of the hall. Walk up to him and press [I]."],
         ["Get a torch: the equipment locker", done || f.tr_torch, "The tall locker at the far right end of the hall. The torch goes into your inventory."],
-        ["Read rack 7's tag (torch on)", done || f.tr_tag, "Rack 7 is in the dark, right of the console. Hold the torch and switch it on with a double-tap or [F]. Then press [I] at the rack. The tag names the drill folder."],
+        ["Read rack 7's tag (torch on)", done || f.tr_tag, "Rack 7 is in the dark, right of the console. Hold the torch and switch it on with a double-tap or [F]. Then press [I] at the rack. The tag names the night's folder."],
         ...PARTS.map((p, k) => [`Part ${k + 1}: ${p.title.toLowerCase()} (${end(k) - p.at} lines)`, n >= end(k),
-          `At the practice console. The questions are on the Report form (Report tab): answer lines you write in and press Enter; action lines tick themselves when the change is made. ${PART_INFO[k]}`]),
+          `At the console. The tasks are on the Shift Log (Shift log tab): answer lines you write in and press Enter; action lines tick themselves when the change is made. ${PART_INFO[k]}`]),
         ["Report back to the supervisor", done, "Back to the left end of the hall. Press [I] by him."]];
     },
-    title: "Recertification drill, Relay Hall 7", title: "Recertification drill, Relay Hall 7", detail: (s) => {
+    title: "Shift on the relay floor, Relay Hall 7", detail: (s) => {
       const f = s.city.flags;
-      if (!training(s) || f.tr_done) return `Passed. ${DRILL_TOTAL} of ${DRILL_TOTAL}.`;
+      if (!training(s) || f.tr_done) return `Clean shift. ${DRILL_TOTAL} of ${DRILL_TOTAL}.`;
       if (!f.tr_brief) return "Report to the supervisor.";
       if (!f.tr_torch) return "Torch: the equipment locker.";
-      if (!f.tr_tag) return "The drill folder is written on rack 7's tag. It's dark there: torch.";
+      if (!f.tr_tag) return "The night's folder is written on rack 7's tag. It's dark there: torch.";
       const n = f.tr_step || 0;
-      if (n < DRILL_TOTAL) return `Practice console: line ${n + 1} of ${DRILL_TOTAL}, part ${PARTS.filter((p) => p.at <= n).length} of ${PARTS.length}. Work in the terminal; fill in the Report form (Report tab).`;
+      if (n < DRILL_TOTAL) return `Console: line ${n + 1} of ${DRILL_TOTAL}, part ${PARTS.filter((p) => p.at <= n).length} of ${PARTS.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
       return "Done. Report to the supervisor.";
     }, state: (s) => (training(s) && !s.city.flags.tr_done ? "open" : "done") },
   { id: "ticket", steps: (s) => {
@@ -91,9 +91,9 @@ export function workOrders(s) {
 // --- field notes --------------------------------------------------------------------------------
 // [id, thread, text, when]. One or two lines each, in his voice. Facts, never answers.
 const NOTES = [
-  ["tag", "Recertification", "Drill files: /tmp/drill. (Rack 7's tag.)", (s) => s.city.flags.tr_tag],
-  ["r14", "Recertification", "Drill log: relay R-14 failed. No carrier.", (s) => (s.city.flags.tr_step || 0) >= 3],
-  ["d0305", "Recertification", "Drill log: one line that isn't a relay. A login, 03:05. “Drill data. Ignore it.”", (s) => (s.city.flags.tr_step || 0) >= 16],
+  ["tag", "The shift", "Shift files: /tmp/drill. (Rack 7's tag.)", (s) => s.city.flags.tr_tag],
+  ["r14", "The shift", "Shift log: relay R-14 failed. No carrier.", (s) => (s.city.flags.tr_step || 0) >= 3],
+  ["d0305", "The shift", "Shift log: one line that isn't a relay. A login, 03:05. “Floor noise. Leave it.”", (s) => (s.city.flags.tr_step || 0) >= 16],
   ["assign", "The assignment", "Reassigned to Lantern Isle. Anomaly report 7-L/0312: someone tampers with the relay, Mabel, at 03:05, every night. Find who. Report.", (s) => !training(s)],
   ["ticket", "The assignment", "Ticket to Saltgate. One way.", (s) => !training(s) && ticketDone(s)],
   ["note", "Ines", "A note in my coat pocket. Her handwriting. “The alley behind the fish market. Eight.”", (s) => s.city.flags.note],

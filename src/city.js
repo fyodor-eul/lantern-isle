@@ -132,11 +132,11 @@ export const city = {
   objective(roomKey) {
     if (this.chapter === "training") {
       const f = this.flags;
-      if (!f.tr_brief) return "Recertification drill. Report to the supervisor.";
+      if (!f.tr_brief) return "Start of shift. Report to the supervisor.";
       if (!f.tr_torch) return "Get a torch from the equipment locker.";
       if (!f.tr_tag) return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
-      if ((f.tr_step || 0) < DRILL_TOTAL) return "The practice console. Fill in the report.";
-      return "Drill done. Report to the supervisor.";
+      if ((f.tr_step || 0) < DRILL_TOTAL) return "The console. Note each task on the shift log.";
+      return "Shift checks done. Report to the supervisor.";
     }
     if (this.chapter === "saltgate") {
       const f = this.flags;
