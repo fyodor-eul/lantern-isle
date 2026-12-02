@@ -4,7 +4,7 @@
 // Both are worked out from where the story is (city flags, phase, puzzle step), so they are always right,
 // also after jump(). To add one: add a line below with a `when` test.
 import "@fontsource/patrick-hand/400.css";
-import { DRILL_TOTAL, PARTS } from "./drill.js";
+import { DRILL_TOTAL, PARTS, MANIFEST, M_PARTS } from "./drill.js";
 
 // s = { city, phase, step, steps, town }  (step: puzzles solved in Chapter 1, steps: how many there are)
 const ticketDone = (s) => s.city.ticket === s.town || s.city.boarded || s.city.chapter !== "station" || s.phase === "island";
@@ -43,6 +43,28 @@ const ORDERS = [
       if (n < DRILL_TOTAL) return `Console: line ${n + 1} of ${DRILL_TOTAL}, part ${PARTS.filter((p) => p.at <= n).length} of ${PARTS.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
       return "Done. Report to the supervisor.";
     }, state: (s) => (training(s) && !s.city.flags.tr_done ? "open" : "done") },
+  { id: "manifest", steps: (s) => {
+      const f = s.city.flags, done = f.w2_done || !training(s), n = done ? MANIFEST.length : f.w2_step || 0;
+      const end = (k) => (M_PARTS[k + 1]?.at ?? MANIFEST.length);
+      const PART_INFO = [
+        "cut -d, -fN picks column N. sort -u keeps each once. uniq -c counts each (after sort). wc -l counts lines. awk sums or filters columns (NR>1 skips the header).",
+        "awk with gsub/tolower tidies a field; sed -E swaps the date pieces round; awk '!seen[$0]++' drops repeated lines. Write to /tmp/m, then mv it back over the file.",
+      ];
+      return [["Lunch: tap the coffee counter", done || f.coffee, "The canteen, far end. No shell — it's a break. (The line barely moves.)"],
+        ["Back to the manifest desk", done || f.w2_start, "Left end of the canteen: Back to the floor. Then the desk in the hall, press [I]."],
+        ...M_PARTS.map((p, k) => [`Part ${k + 1}: ${p.title.toLowerCase()} (${end(k) - p.at} tasks)`, n >= end(k),
+          `At the manifest desk. Tasks are on the Shift Log (Shift log tab): answers you write in and press Enter; tidy-ups tick themselves when the file changes. ${PART_INFO[k]}`]),
+        ["Report to the supervisor", done, "The supervisor at the left end of the hall. Press [I] by him."]];
+    },
+    title: "Manifest desk, Relay Hall 7", detail: (s) => {
+      const f = s.city.flags;
+      if (!training(s) || f.w2_done) return `Done. ${MANIFEST.length} of ${MANIFEST.length}.`;
+      if (!f.w2_start) return "Lunch first, then the manifest desk.";
+      const n = f.w2_step || 0;
+      return `Manifest desk: task ${n + 1} of ${MANIFEST.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
+    },
+    when: (s) => training(s) && (s.city.flags.lunch || s.city.flags.w2_start || s.city.flags.w2_done),
+    state: (s) => (s.city.flags.w2_done ? "done" : "open") },
   { id: "ticket", steps: (s) => {
       const t = ticketDone(s), at = t || s.city.flags.counter;
       return [["Go to the ticket counter", at, "Central Station, the left end of the concourse: the windows under the \u25be Ticket counter sign."],
@@ -94,6 +116,8 @@ const NOTES = [
   ["tag", "The shift", "Shift files: /tmp/drill. (Rack 7's tag.)", (s) => s.city.flags.tr_tag],
   ["r14", "The shift", "Shift log: relay R-14 failed. No carrier.", (s) => (s.city.flags.tr_step || 0) >= 3],
   ["d0305", "The shift", "Shift log: one line that isn't a relay. A login, 03:05. “Floor noise. Leave it.”", (s) => (s.city.flags.tr_step || 0) >= 16],
+  ["lunch", "The shift", "Lunch queue. Voss, three ahead, same as every day. Screens: CONSENT 99.8%. An officer walks the line and the talk stops.", (s) => s.city.flags.coffee],
+  ["manifest", "The shift", "Manifest desk: tidy the columns, not what's in them. cut, sort, uniq, awk, sed. The bakery will be more of the same.", (s) => (s.city.flags.w2_step || 0) >= 1],
   ["assign", "The assignment", "Reassigned to Lantern Isle. Anomaly report 7-L/0312: someone tampers with the relay, Mabel, at 03:05, every night. Find who. Report.", (s) => !training(s)],
   ["ticket", "The assignment", "Ticket to Saltgate. One way.", (s) => !training(s) && ticketDone(s)],
   ["note", "Ines", "A note in my coat pocket. Her handwriting. “The alley behind the fish market. Eight.”", (s) => s.city.flags.note],

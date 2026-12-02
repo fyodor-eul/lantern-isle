@@ -179,3 +179,96 @@ echo "TASK $((n+1)) of $t"
 sed -n "$((n+1))p" $S/q | fold -s -w 50
 echo "Note it on the Shift Log."`,
 };
+
+// ============================================================================
+// Scene W2 — the manifest desk: text processing on a small manifest, learned as
+// ordinary shift work. Same report mechanic as the relay floor; the bakery
+// (Chapter 2) repeats these moves on thousands of rows. No root needed here.
+// ============================================================================
+export const M_DIR = "/tmp/shift";
+export const M_STATE = "/usr/local/share/manifest";
+
+export const M_PARTS = [
+  { at: 0, title: "Reading the lists" },
+  { at: 5, title: "Tidying the lists" },
+];
+
+export const MANIFEST = [
+  // --- Part 1: reading the lists (answers he writes on the form) ---
+  { kind: "answer", label: "Rows in the manifest (no header)", how: "tail, wc -l", ph: "0",
+    ask: "Go to the shift folder (`cd /tmp/shift`). Count the manifest's rows, not the header: `tail -n +2 manifest.csv | wc -l`. How many?",
+    hint: "cd /tmp/shift, then: tail -n +2 manifest.csv | wc -l", ok: one("8") },
+  { kind: "answer", label: "Different regions (column 3)", how: "cut, sort -u", ph: "0",
+    ask: "Column 3 is the region. Take that column, drop the header, keep each once: `cut -d, -f3 manifest.csv | tail -n +2 | sort -u`. How many regions?",
+    hint: "cut -d, -f3 manifest.csv | tail -n +2 | sort -u | wc -l", ok: one("4") },
+  { kind: "answer", label: "Region that appears most", how: "sort | uniq -c", ph: "name",
+    ask: "Count how often each region appears: `cut -d, -f3 manifest.csv | tail -n +2 | sort | uniq -c | sort -rn`. Which region is on top?",
+    hint: "...| sort | uniq -c | sort -rn | head -1 — the name after the count.", ok: one("south") },
+  { kind: "answer", label: "Total quantity (column 4)", how: "awk sum", ph: "0",
+    ask: "Column 4 is the quantity. Add it up: `awk -F, 'NR>1{t+=$4} END{print t}' manifest.csv`. What's the total?",
+    hint: "NR>1 skips the header; $4 is the fourth field.", ok: one("101") },
+  { kind: "answer", label: "Quantity going south", how: "awk filter", ph: "0",
+    ask: "Add only the south rows: `awk -F, 'NR>1 && $3==\"south\"{t+=$4} END{print t}' manifest.csv`. How much goes south?",
+    hint: "awk -F, 'NR>1 && $3==\"south\"{t+=$4} END{print t}' manifest.csv", ok: one("40") },
+
+  // --- Part 2: tidying the lists (actions: he changes the file, the game checks) ---
+  { kind: "action", label: "Tidy the name column (trim, lowercase)", how: "awk, mv",
+    ask: "Some names in column 2 have stray spaces and capitals. Tidy them and save: `awk -F, 'BEGIN{OFS=\",\"} NR>1{gsub(/^ +| +$/,\"\",$2); $2=tolower($2)} 1' manifest.csv > /tmp/m && mv /tmp/m manifest.csv`",
+    hint: "gsub(/^ +| +$/,\"\",$2) trims the field; tolower($2) lowercases it. Write to /tmp/m, then mv it back over manifest.csv.",
+    vm: `! grep -q ' Lamp Oil ' ${M_DIR}/manifest.csv && ! grep -q ' Canvas ' ${M_DIR}/manifest.csv && grep -q ',lamp oil,' ${M_DIR}/manifest.csv` },
+  { kind: "action", label: "Reformat the dates (DD/MM/YYYY → YYYY-MM-DD)", how: "sed -i",
+    ask: "Column 5 dates read DD/MM/YYYY. Make them YYYY-MM-DD: `sed -i -E 's#([0-9]{2})/([0-9]{2})/([0-9]{4})#\\3-\\2-\\1#' manifest.csv`",
+    hint: "sed -i -E 's#(dd)/(mm)/(yyyy)#\\3-\\2-\\1#' manifest.csv — the three groups swap round.",
+    vm: `! grep -qE '[0-9]{2}/[0-9]{2}/[0-9]{4}' ${M_DIR}/manifest.csv && grep -q '2026-11-03' ${M_DIR}/manifest.csv` },
+  { kind: "action", label: "Drop the duplicate row", how: "awk, mv",
+    ask: "One row is listed twice. Keep the first of each line: `awk '!seen[$0]++' manifest.csv > /tmp/m && mv /tmp/m manifest.csv`",
+    hint: "awk '!seen[$0]++' prints a line only the first time it sees it.",
+    vm: `[ "$(grep -c '^M-02,' ${M_DIR}/manifest.csv)" -eq 1 ] && [ "$(tail -n +2 ${M_DIR}/manifest.csv | wc -l)" -eq 7 ]` },
+];
+
+export const M_PART_DONE = [
+  [["Supervisor", "Lists read. Now tidy them for the next desk."]],
+];
+
+export const M_FILES = {
+  [`${M_DIR}/readme.txt`]: `Relay Hall 7 — manifest desk.
+Tidy the day's lists: the columns, not what's
+in them. Note each task on the Shift Log.
+Type  ${CMD}  for the next task.`,
+  [`${M_DIR}/manifest.csv`]: `id,name,batch,qty,date
+M-01,Flour sacks,south,12,03/11/2026
+M-02,Salt tins,south,8,05/11/2026
+M-02,Salt tins,south,8,05/11/2026
+M-03, Lamp Oil ,north,20,05/11/2026
+M-04,Rope coils,east,5,07/11/2026
+M-05,Nails,west,30,09/11/2026
+M-06,Flour sacks,south,12,09/11/2026
+M-07, Canvas ,north,6,11/11/2026`,
+  [`/usr/local/bin/${CMD}`]: `#!/bin/sh
+S=${M_STATE}; n=$(cat $S/step 2>/dev/null || echo 0)
+t=$(wc -l < $S/q)
+if [ "$n" -ge "$t" ]; then echo "Shift done: $t of $t."; echo "Sign off with the supervisor."; exit 0; fi
+echo "TASK $((n+1)) of $t"
+sed -n "$((n+1))p" $S/q | fold -s -w 50
+echo "Note it on the Shift Log."`,
+};
+
+// ---- Shift descriptors: the relay floor (W1) and the manifest desk (W2) share one form + installer ----
+// flag: the city.flags prefix for this shift's progress (tr_step/tr_ans/tr_done vs w2_step/w2_ans/w2_done)
+export const RELAY = {
+  key: "relay", flag: "tr", startFlag: "tr_tag",
+  DIR, STATE, CMD, ROOT_PW,
+  PARTS, DRILL, TOTAL: DRILL_TOTAL, FILES, SETUP, PART_DONE,
+  askOf, hintOf, questions,
+  title: "Relay Floor — Shift Log", sub: "Relay Hall 7 · start-of-shift checks", code: "RH-7 · SHIFT LOG",
+  meta: [["Technician", "Elias"], ["Hall", "7"], ["Desk", "41"]],
+};
+export const MANIFEST_SHIFT = {
+  key: "manifest", flag: "w2", startFlag: "w2_start",
+  DIR: M_DIR, STATE: M_STATE, CMD, ROOT_PW: null,
+  PARTS: M_PARTS, DRILL: MANIFEST, TOTAL: MANIFEST.length, FILES: M_FILES, SETUP: [], PART_DONE: M_PART_DONE,
+  askOf: (d) => d.ask, hintOf: (d) => d.hint,
+  questions: () => MANIFEST.map((d) => d.ask.replace(/`/g, "")).join("\n"),
+  title: "Manifest Desk — Shift Log", sub: "Relay Hall 7 · the day's lists", code: "RH-7 · MANIFEST",
+  meta: [["Technician", "Elias"], ["Hall", "7"], ["Desk", "41"]],
+};

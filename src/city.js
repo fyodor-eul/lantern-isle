@@ -1,4 +1,4 @@
-import { DRILL_TOTAL } from "./drill.js";
+import { DRILL_TOTAL, MANIFEST } from "./drill.js";
 // The journey (opening): clock, departures, wallet, inventory, and the small terminal-style panels
 // for the ticket counter, the kiosk, the departures board and the inventory.
 
@@ -132,11 +132,16 @@ export const city = {
   objective(roomKey) {
     if (this.chapter === "training") {
       const f = this.flags;
+      if (roomKey === "canteen") return f.coffee ? "Lunch's over. Back to the floor." : "Lunch. The coffee counter's at the far end.";
+      if (roomKey === "manifest") {
+        if ((f.w2_step || 0) < MANIFEST.length) return "The manifest desk. Note each task on the shift log.";
+        return "Lists done. Report to the supervisor.";
+      }
       if (!f.tr_brief) return "Start of shift. Report to the supervisor.";
       if (!f.tr_torch) return "Get a torch from the equipment locker.";
       if (!f.tr_tag) return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
       if ((f.tr_step || 0) < DRILL_TOTAL) return "The console. Note each task on the shift log.";
-      return "Shift checks done. Report to the supervisor.";
+      return "Relay floor done. Report to the supervisor.";
     }
     if (this.chapter === "saltgate") {
       const f = this.flags;

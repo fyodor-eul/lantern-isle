@@ -26,6 +26,23 @@ export const CITY_ROOMS = {
     npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
     triggers: [{ id: "tr_brief", x: 92 }],
   },
+  // Lunch: the canteen coffee queue (a breather between the two desks; no shell). Placeholder art for now.
+  // Voss is the regular the player will miss in Story 2; the officer walking the line is the point of the scene.
+  canteen: {
+    title: "Canteen", width: 560, spawn: 24, journey: true, noBag: true, wall: 0x2b2f35, floor: 0x191b1f,
+    things: { voss: { x: 300, label: "Voss", reach: 40 }, counter: { x: 524, label: "Coffee counter", reach: 48 } },
+    exits: { floor: { x: 8, to: "manifest", at: 30, label: "Back to the floor" } },
+    npcs: [{ type: "worker", x: 300, view: "back" }, { type: "worker_woman", x: 360, view: "back" },
+           { type: "worker_oldman", x: 410, view: "back" }, { type: "worker", x: 455, view: "back" },
+           { type: "worker_woman", x: 497, view: "back" }, { type: "officer", x: 150, patrol: [110, 210] }],
+    triggers: [{ id: "lunch_a", x: 110 }, { id: "lunch_b", x: 215 }, { id: "lunch_c", x: 340 }],
+  },
+  // The manifest desk (W2): the same relay hall, a different desk. Reuses the relay-hall art.
+  manifest: {
+    title: "Relay Hall 7", width: 542, spawn: 40, bg: "relayhall", journey: true, noBag: true, wall: 0x262a30, floor: 0x17181b,
+    things: { supervisor: { x: 120, label: "Supervisor", reach: 44 }, desk: { x: 300, label: "Manifest desk" } },
+    npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
+  },
   // --- the journey (opening): Central Station -> gates -> the train to the coast -------------------
   concourse: {
     title: "Central Station", width: 420, spawn: 120, bg: true, journey: true, luggage: true, wall: 0x2c3036, floor: 0x1a1c1f,
