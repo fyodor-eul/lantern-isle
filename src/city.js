@@ -27,6 +27,10 @@ export const ITEMS = {
   phone:      { name: "Phone", desc: "Brightline issue. Messages, time, balance." },
   ticket:     { name: "Ticket", desc: "" },
   coffee:     { name: "Coffee", desc: "Paper cup. Still warm.", price: 3 },
+  americano:  { name: "Americano", desc: "Black, machine-pulled. Bitter and hot.", price: 3 },
+  latte:      { name: "Latte", desc: "Milky. The machine hisses twice.", price: 4 },
+  espresso:   { name: "Espresso", desc: "A short, hot shot.", price: 3 },
+  sandwich:   { name: "Sandwich", desc: "Grey bread, thin filling. Canteen issue.", price: 5 },
   newspaper:  { name: "Newspaper", desc: "The Brightline Times. Today's edition.", price: 2 },
   cigarettes: { name: "Cigarettes", desc: "A pack of five. Ration brand.", price: 6, count: 5 },
   umbrella:   { name: "Umbrella", desc: "Black. Folding. The coast is wet, they say.", price: 12 },
@@ -39,6 +43,7 @@ export const ITEMS = {
 };
 export const SLOTS = 9;   // hotbar shortcuts (keys 1-9); the bag (I) holds everything
 export const SHOP = ["coffee", "newspaper", "cigarettes", "umbrella", "torch"];
+export const CANTEEN = ["americano", "latte", "espresso", "coffee", "sandwich", "cigarettes"];   // the lunch counter
 
 const hhmm = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 
@@ -175,7 +180,7 @@ function openPanel(render, onKey) {
   document.body.appendChild(el);
   const key = (e) => {
     // walking away closes it (and he walks): nobody should need Esc to get moving again. Not in the phone bag (← → move there).
-    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D"].includes(e.key) && !panel?.el.classList.contains("bag")) { closePanel(); return; }
+    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D", "h", "l", "H", "L"].includes(e.key) && !panel?.el.classList.contains("bag")) { closePanel(); return; }
     e.stopPropagation();
     if (e.key === "Escape") { e.preventDefault(); return closePanel(); }
     onKey(e);
@@ -222,8 +227,8 @@ function listPanel({ title, rows, hint, onPick, onClose, footer, money = true, a
       `<div class="ck">${kbd(hint)}</div>`;
   }, (e) => {
     const r = rows();
-    if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); sel = (sel + 1) % r.length; rerender(); }
-    else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); sel = (sel - 1 + r.length) % r.length; rerender(); }
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "j") { e.preventDefault(); sel = (sel + 1) % r.length; rerender(); }
+    else if (e.key === "ArrowUp" || e.key === "w" || e.key === "k") { e.preventDefault(); sel = (sel - 1 + r.length) % r.length; rerender(); }
     else if (e.key === "Enter" || e.key === "i") { e.preventDefault(); if (r[sel]) onPick(r[sel], rerender); }
   });
   panel.done = onClose;
@@ -288,11 +293,11 @@ export function openCounter(done) {
 }
 
 // --- kiosk ----------------------------------------------------------------------------------------
-export function openShop(done) {
+export function openShop(done, { title = "KIOSK", menu = SHOP } = {}) {
   let msg = "", bought = [];
   listPanel({
-    title: "KIOSK", action: (row) => `Buy ₡${ITEMS[row.id].price}`,
-    rows: () => SHOP.map((id) => ({ id, left: `${ITEMS[id].name.padEnd(12)} ₡${String(ITEMS[id].price).padStart(3)}`,
+    title, action: (row) => `Buy ₡${ITEMS[row.id].price}`,
+    rows: () => menu.map((id) => ({ id, left: `${ITEMS[id].name.padEnd(12)} ₡${String(ITEMS[id].price).padStart(3)}`,
                                     right: city.has(id) ? `have ${city.inv[id]}` : "", dim: city.money < ITEMS[id].price })),
     footer: (row) => msg || (row ? ITEMS[row.id].desc : ""),
     hint: "[↑↓] choose   [Enter] buy   [Esc] leave",
@@ -350,10 +355,10 @@ export function openInventory(done) {
     const k = e.key;
     if (k === "e" || k === "E") { e.preventDefault(); return closePanel(); }
     if (!n) return;
-    if (k === "ArrowRight" || k === "d") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
-    else if (k === "ArrowLeft" || k === "a") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
-    else if (k === "ArrowDown" || k === "s") { e.preventDefault(); sel = Math.min(n - 1, sel + COLS); msg = ""; }
-    else if (k === "ArrowUp" || k === "w") { e.preventDefault(); sel = Math.max(0, sel - COLS); msg = ""; }
+    if (k === "ArrowRight" || k === "d" || k === "l") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
+    else if (k === "ArrowLeft" || k === "a" || k === "h") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
+    else if (k === "ArrowDown" || k === "s" || k === "j") { e.preventDefault(); sel = Math.min(n - 1, sel + COLS); msg = ""; }
+    else if (k === "ArrowUp" || k === "w" || k === "k") { e.preventDefault(); sel = Math.max(0, sel - COLS); msg = ""; }
     else if (/^[1-9]$/.test(k)) { e.preventDefault(); city.assign(list[sel], +k - 1); msg = `${nameOf(list[sel])} → slot ${k}.`; }
     else if (k === "Enter" || k === "i") { e.preventDefault(); picked = list[sel]; return closePanel(); }
     else return;
@@ -417,12 +422,12 @@ export function mountBagDock(onHold) {
     if (!focused) return;
     const list = ids(), n = list.length, k = e.key;
     // walking hands the keyboard back to the game straight away (and he walks)
-    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D", " "].includes(k)) { focused = false; msg = ""; render(true); return; }
+    if (["ArrowLeft", "ArrowRight", "a", "d", "A", "D", "h", "l", "H", "L", " "].includes(k)) { focused = false; msg = ""; render(true); return; }
     e.stopPropagation();
     if (k === "Escape" || k === "e" || k === "E") { e.preventDefault(); focused = false; msg = ""; }
     else if (!n) return;
-    else if (k === "ArrowDown" || k === "s") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
-    else if (k === "ArrowUp" || k === "w") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
+    else if (k === "ArrowDown" || k === "s" || k === "j") { e.preventDefault(); sel = (sel + 1) % n; msg = ""; }
+    else if (k === "ArrowUp" || k === "w" || k === "k") { e.preventDefault(); sel = (sel - 1 + n) % n; msg = ""; }
     else if (/^[1-9]$/.test(k)) { e.preventDefault(); city.assign(list[sel], +k - 1); msg = `${nameOf(list[sel])} → slot ${k}.`; onHold?.(); }
     else if (k === "Enter" || k === "i") { e.preventDefault(); hold(list[sel]); }
     else if (k === "Tab") return;

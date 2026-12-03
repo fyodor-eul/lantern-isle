@@ -160,8 +160,8 @@ export function openNewspaper(id = "journey", done) {
   const show = () => { ink.innerHTML = pageHTML(ed, ed.pages[i], i); wrap.classList.remove("turn"); void wrap.offsetWidth; wrap.classList.add("turn"); };
   const key = (e) => {
     e.stopPropagation();
-    if (e.key === "ArrowRight" || e.key === "d" || e.key === "Enter") { e.preventDefault(); if (i < ed.pages.length - 1) { i++; show(); } else close(); }
-    else if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); if (i > 0) { i--; show(); } }
+    if (e.key === "ArrowRight" || e.key === "d" || e.key === "l" || e.key === "Enter") { e.preventDefault(); if (i < ed.pages.length - 1) { i++; show(); } else close(); }
+    else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "h") { e.preventDefault(); if (i > 0) { i--; show(); } }
     else if (e.key === "Escape" || e.key === "f" || e.key === "F") { e.preventDefault(); close(); }
   };
   const close = () => {
@@ -201,8 +201,8 @@ export function openNotebook(done) {
   };
   const key = (e) => {
     e.stopPropagation();
-    if (e.key === "ArrowRight" || e.key === "Enter" || e.key === "d") { e.preventDefault(); if (i < NOTEBOOK.length - 1) { i++; show(); } else close(); }
-    else if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); if (i > 0) { i--; show(); } }
+    if (e.key === "ArrowRight" || e.key === "Enter" || e.key === "d" || e.key === "l") { e.preventDefault(); if (i < NOTEBOOK.length - 1) { i++; show(); } else close(); }
+    else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "h") { e.preventDefault(); if (i > 0) { i--; show(); } }
     else if (e.key === "Escape" || e.key === "f" || e.key === "F") { e.preventDefault(); close(); }
   };
   const close = () => { window.removeEventListener("keydown", key, true); el.remove(); open = null; done?.(); };

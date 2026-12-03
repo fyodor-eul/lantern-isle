@@ -7,12 +7,24 @@ import { createChecker } from "./checker.js";
 import { createUI } from "./ui.js";
 import { startGame } from "./game.js";
 import { playPrologue } from "./prologue.js";
-import { city, TOWN, ITEMS, openCounter, openShop, openBoard, openInventory, openPhone, openOrders, panelOpen, closePanel, mountBagDock } from "./city.js";
+import { city, TOWN, ITEMS, CANTEEN, openCounter, openShop, openBoard, openInventory, openPhone, openOrders, panelOpen, closePanel, mountBagDock } from "./city.js";
 import { openNewspaper, openNotebook, paperOpen } from "./newspaper.js";
 import { workOrders, fieldNotes, openFieldNotes, fieldNotesOpen } from "./records.js";
 import { setupDrawer, drawerOpen, showTab } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
 import { RELAY, MANIFEST_SHIFT } from "./drill.js";
+import { ambience, setMuted, isMuted, footstep, scatter, VOL } from "./audio.js";
+
+// Room ambience: the looping background for each room (public/audio/<name>.ogg). Rooms not listed: silence.
+const AMBIENCE = { training: "relayhall", manifest: "relayhall", relayhall: "relayhall", patchroom: "relayhall", canteen: "canteen",
+                   saltgate: "rain", saltgate_street: "rain", alley: "rain" };
+// M: sound on/off (not while typing in the terminal or a form)
+window.addEventListener("keydown", (e) => {
+  if ((e.key !== "m" && e.key !== "M") || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target?.closest?.("#terminal-panel, input, textarea, [contenteditable]")) return;
+  setMuted(!isMuted());
+  game?.scene?.getScene("room")?.toast?.(isMuted() ? "Sound off. [M] to turn it back on." : "Sound on.");
+});
 
 const { emulator, term, activity, BUILD } = startLinux();
 const checker = createChecker(emulator);
@@ -198,7 +210,8 @@ function checkNoted() {
 if (city.noted == null) { const ids = fieldNotes(recState()).map((n) => n.id); city.noted = ids; city.read = ids; }
 // a new kind of item when all 9 hotbar slots are taken: it's in the bag
 city.onBag = (id) => { try { room().toast(`${id === "ticket" ? "Ticket" : ITEMS[id].name} → bag (E)`); } catch { /* not started yet */ } };
-city.onPutOut = () => { try { room().toast("He drops it and grinds it out under his heel."); } catch { /* not started yet */ } };
+// switching away from a lit cigarette in his hand (city.select): he drops it and grinds it out, on screen
+city.onPutOut = () => { try { room().stubCig("hand"); } catch { /* not started yet */ } };
 // The keeper's lantern: his from the island on. Arriving at the dark lighthouse it's put in his hand
 // (onto the hotbar; if the bar is full it takes slot 1 and that item goes to the bag).
 function holdLantern() {
@@ -241,16 +254,39 @@ const CARD_CHECKS = [
   [["Officer", "Stop. Card."], ["", "He reads it for longer than he needs to. Green."], ["Officer", "Move along."]],
   [["Officer", "Card."], ["", "Green. The officer is already looking past him, at the next one."]],
 ];
+// A patrolling officer facing Elias notices anything out of place and pulls him up on it (once per offence).
+// torch: only in a lit room (in the dark it's needed). Smoking: anywhere. More misbehaviours can be added here.
+let officerActed = false;
+function officerNotice(roomKey, dark) {           // (not 'room': that would hide the room() helper below)
+  let bad = null;
+  if (city.held() === "torch" && city.torchOn && !dark) bad = "torch";
+  else if (city.lit > 0) bad = "smoke";
+  if (!bad) { officerActed = false; return; }   // nothing wrong now: ready to notice the next offence
+  if (officerActed) return;                      // already pulled him up on this one
+  officerActed = true;
+  if (bad === "torch") {
+    city.torchOn = false; saveCity();
+    say([["Officer", "Torch off, Technician. There's light enough in here."]]);
+  } else {
+    const from = city.cig;
+    city.lit = 0; city.cig = "hand"; saveCity();
+    say([["Officer", "Put that out."]], () => room().stubCig(from));   // and he does: dropped, ground out, on screen
+  }
+}
+
 let lastCheck = -1;
-function cardCheck(done, room) {
-  const set = ["concourse", "gates", "express"].includes(room) ? JOURNEY_CHECKS : CARD_CHECKS;
+function cardCheck(done, roomKey) {
+  const set = ["concourse", "gates", "express"].includes(roomKey) ? JOURNEY_CHECKS : CARD_CHECKS;
   let i; do { i = Math.floor(Math.random() * set.length); } while (i === lastCheck && set.length > 1);
   lastCheck = i;
   // the officer notices what's in his hand first
   const pre = [];
-  if (city.lit > 0) { pre.push(["Officer", "Put that out."], ["", "He drops it and steps on it."]); city.lit = 0; city.cig = "hand"; }
+  let stub = null;                                   // a lit cigarette: where it is (mouth / hand), to drop and stub out
+  if (city.lit > 0) { pre.push(["Officer", "Put that out."]); stub = city.cig; city.lit = 0; city.cig = "hand"; }
   if (city.umbrellaOpen) { pre.push(["Officer", "Close that. You're indoors, Technician."]); city.umbrellaOpen = false; }
-  say([...pre, ...set[i]], done);
+  // put it out where we can see it: the dialogue pauses while he drops it and grinds it out, then the check goes on
+  if (stub) say(pre, () => { room().stubCig(stub); setTimeout(() => say(set[i], done), 1500); });
+  else say([...pre, ...set[i]], done);
 }
 
 // --- the journey (opening) ---
@@ -301,19 +337,37 @@ function gateCheck(gate, front, r) {
 // --- Saltgate: the night before the crossing -------------------------------------------------------
 const SALTGATE_ROOMS = ["saltgate", "saltgate_street", "alley", "inn", "inn_room"];
 
+// Saltgate platform: the old woman comes up the platform to him with the note. She starts walking a moment after
+// he steps off the train, stops beside him, hands it over, and walks on past him while he reads it.
+function noteWomanApproach(scene) {
+  if (city.flags.note || scene.roomKey !== "saltgate") return;
+  setTimeout(() => {
+    const woman = scene.people?.byId("notewoman");
+    if (!woman || city.flags.note || scene.roomKey !== "saltgate") return;   // the scene object is reused: still on the platform?
+    scene.people.seek(woman, scene.player, () => {
+      if (ui.isOpen() || panelOpen()) return false;                 // he's busy: she waits beside him
+      giveNote(scene, woman);
+    }, { gap: 22, speed: 24 });
+  }, 1200);
+}
+function giveNote(scene, woman) {
+  const f = city.flags;
+  // her part is done: she carries on the way she was walking, past him and off down the platform (no turning back)
+  const ahead = woman.x >= scene.player.x ? 6 : scene.roomW - 6;
+  setTimeout(() => { woman.speed = 20; scene.people.leave(woman, ahead); }, 1400);
+  say([["Old woman", "You dropped this."],
+       ["", "A folded note pressed into his hand. He didn't drop anything. By the time he looks up she is already shuffling off into the rain."],
+       ["", "Pencil. No name. He knows the handwriting."],
+       ["Note", "The alley behind the fish market. Eight."]], () => { f.note = true; city.add("note"); saveCity(); scene.refreshHotbar(); });
+}
+
 function onTrigger(id, scene) {
   const f = city.flags;
-  if (id === "note" && !f.note) {
-    say([["Old woman", "You dropped this."],
-         ["", "A folded note pressed into his hand. He didn't drop anything. By the time he looks up she is already shuffling off into the rain."],
-         ["", "Pencil. No name. He knows the handwriting."],
-         ["Note", "The alley behind the fish market. Eight."]], () => { f.note = true; city.add("note"); saveCity(); scene.refreshHotbar(); });
-  }
   if (id === "checkin") checkIn();
   if (id === "tr_brief" && !f.tr_brief) say(TR_BRIEF, () => { f.tr_brief = true; saveCity(); });
   // lunch queue: overheard snippets as he walks its length (each fires once)
   if (id === "lunch_a") say([["", "Two technicians ahead, low: “Third transfer this month. No notice. You just stop seeing them.”"]]);
-  if (id === "lunch_b") say([["", "A wall screen loops: CONSENT 99.8% · UPGRADE DAY · ALWAYS ON. Nobody looks up."]]);
+  if (id === "lunch_b") say([["", "The wall screen cycles the same three words it always does. Nobody looks up."]]);
   if (id === "lunch_c") say([["", "The talk stops. An officer walks the length of the queue, and starts again once he's past."]]);
   if (id === "ines") {
     if (f.met) return scene.toast("Empty. Just the rain on the bins.");
@@ -470,12 +524,25 @@ function saltgateInteract(name) {
 // reading the paper is a proper dialogue.
 const room = () => game.scene.getScene("room");
 const COFFEE_SIPS = ["A sip. Bitter. Warm.", "Another sip. The station is a little less grey.", "The last of it. The cup goes in the bin."];
+// canteen food and drink (F): a few sips or bites each, then it's gone
+const CONSUME = {
+  americano: ["A sip. Black and bitter.", "Another. It does the job.", "The last of it. The cup goes in the bin."],
+  latte:     ["A sip. Milky, almost warm.", "Another. The foam's gone flat.", "The last of it. The cup goes in the bin."],
+  espresso:  ["One swallow. Hot, short, strong.", "Gone. The tiny cup goes in the bin."],
+  sandwich:  ["A bite. Grey bread, thin filling.", "Another bite. It's food.", "The last of it. Crumbs on his coat."],
+};
 function useHeld(id) {
   const toast = (t) => room().toast(t);
   if (id === "ticket") toast(`One way to ${city.ticket}. Valid today, any train.`);
   else if (id === "coffee") {
     toast(COFFEE_SIPS[city.sips]);
     if (++city.sips >= COFFEE_SIPS.length) { city.sips = 0; city.take("coffee"); }
+  }
+  else if (CONSUME[id]) {
+    const lines = CONSUME[id], used = (city.used ||= {});
+    toast(lines[used[id] || 0]);
+    if ((used[id] = (used[id] || 0) + 1) >= lines.length) { used[id] = 0; city.take(id); }
+    saveCity();
   }
   else if (id === "newspaper") openNewspaper("journey");
   else if (id === "note") toast("Pencil. No name. He knows the handwriting.\n“The alley behind the fish market. Eight.”");
@@ -486,7 +553,7 @@ function useHeld(id) {
   else if (id === "cigarettes") {                    // F: from his fingers to his lips and back
     if (city.cig === "mouth") { city.cig = "hand"; toast("He takes it from his lips. Smoke drifts off his fingers."); }
     else {
-      if (city.lit <= 0) { city.take("cigarettes"); city.lit = 60; toast("He lights it under the NO SMOKING sign. Nobody looks. Yet."); }
+      if (city.lit <= 0) { city.take("cigarettes"); city.lit = 60; room().lightCig(); toast("He lights it under the NO SMOKING sign. Nobody looks. Yet."); }
       else toast("Back between his lips.");
       city.cig = "mouth";
     }
@@ -572,7 +639,7 @@ function say(lines, done) {
   };
   const onKey = (e) => {
     if (!ui.isOpen()) return end(false);          // closed with Esc
-    if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); i--; show(); }
+    if ((e.key === "ArrowLeft" || e.key === "h") && i > 0) { e.preventDefault(); i--; show(); }
   };
   const end = (close = true) => {
     window.removeEventListener("keydown", onKey);
@@ -863,17 +930,14 @@ function trainingInteract(name) {
 }
 // Lunch: the coffee queue (no shell). A breather, and the regular (Voss) the player will miss in Story 2.
 function canteenInteract(name) {
-  const f = city.flags, toast = (t) => room().toast(t);
-  if (name === "counter") {
-    if (f.coffee) return toast("Coffee in hand. The line hasn't moved.");
-    f.coffee = true; saveCity();
-    return say([["", "He taps his card at the counter. A small screen: COFFEE · STANDARD."],
-      ["", "The cup is thin and too hot. The line still hasn't moved."]]);
+  const f = city.flags;
+  if (name === "counter") {                                 // the lunch counter: a real shop (coffees, a sandwich, cigarettes)
+    return openShop((bought) => { if (bought.length && !f.coffee) { f.coffee = true; saveCity(); } }, { title: "CANTEEN", menu: CANTEEN });
   }
   if (name === "voss") {
-    return say([["Voss", "Same again. Oat, no sugar. Every day, this queue."],
-      ["Voss", "You're on the manifest desk after this? Rather you than me."],
-      ["", "Voss. Three ahead of him, every lunch. You could set a clock by him."]]);
+    return say([["Voss", "Oat, no sugar. Beat the queue for once."],
+      ["Voss", "Manifest desk after this? Rather you than me."],
+      ["", "Voss. Same table, same lunch, every day. You could set a clock by him."]]);
   }
 }
 // The manifest desk (W2): back on the floor after lunch. Same shell + shift-log, a second (text-processing) list.
@@ -912,6 +976,13 @@ const game = startGame({
   onGate: gateCheck,
   onArrive: () => say(RIDE, arrive),
   onTrigger, canExit, onCaught,
+  onWatch: officerNotice,
+  onEnter: (room, scene) => {
+    ambience(AMBIENCE[room] || null);
+    noteWomanApproach(scene);
+    scatter(AMBIENCE[room] === "rain" ? "thunder" : null, 30, 80, VOL.thunder);   // thunder now and then, only out in the rain
+  },
+  onStep: () => footstep(),
   onUse: useHeld,
 });
 

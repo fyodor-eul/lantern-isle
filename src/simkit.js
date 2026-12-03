@@ -8,7 +8,7 @@ const isExec = (p) => /(^|\/)(bin|sbin)\/[^/]+$/.test(p) || p.endsWith(".sh") ||
 
 async function shellArchive() {
   const END = "__LANTERN_EOF__";
-  let out = "#!/bin/sh\n# the Lantern Isle practice simulator (written by simkit.js)\nset -e\n";
+  let out = "#!/bin/sh\n# the Quiet Hours practice simulator (written by simkit.js)\nset -e\n";
   for (const [key, load] of Object.entries(FILES)) {
     const path = key.replace(/^\.\.\/vm\//, "");
     let text = await load();

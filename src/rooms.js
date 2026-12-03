@@ -26,22 +26,25 @@ export const CITY_ROOMS = {
     npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
     triggers: [{ id: "tr_brief", x: 92 }],
   },
-  // Lunch: the canteen coffee queue (a breather between the two desks; no shell). Placeholder art for now.
-  // Voss is the regular the player will miss in Story 2; the officer walking the line is the point of the scene.
+  // Lunch: the canteen coffee queue (a breather between the two desks; no shell).
+  // A real line forms at the counter (queue): people join, shuffle up, are served and leave by the door, so it
+  // moves. Elias must wait his turn to tap his card. Voss is the regular the player will miss in Story 2.
   canteen: {
-    title: "Canteen", width: 560, spawn: 24, journey: true, noBag: true, wall: 0x2b2f35, floor: 0x191b1f,
-    things: { voss: { x: 300, label: "Voss", reach: 40 }, counter: { x: 524, label: "Coffee counter", reach: 48 } },
-    exits: { floor: { x: 8, to: "manifest", at: 30, label: "Back to the floor" } },
-    npcs: [{ type: "worker", x: 300, view: "back" }, { type: "worker_woman", x: 360, view: "back" },
-           { type: "worker_oldman", x: 410, view: "back" }, { type: "worker", x: 455, view: "back" },
-           { type: "worker_woman", x: 497, view: "back" }, { type: "officer", x: 150, patrol: [110, 210] }],
-    triggers: [{ id: "lunch_a", x: 110 }, { id: "lunch_b", x: 215 }, { id: "lunch_c", x: 340 }],
+    title: "Canteen", width: 420, spawn: 72, bg: true, journey: true, noBag: true, wall: 0x2b2f35, floor: 0x191b1f,
+    things: { voss: { x: 130, label: "Voss", reach: 40 }, counter: { x: 396, label: "Coffee counter", reach: 48 } },
+    exits: { floor: { x: 42, to: "manifest", at: 30, label: "Back to the floor" } },
+    queue: { thing: "counter", side: "left", size: 4, spawnX: 54, leaveX: 20 },   // the line runs left from the counter
+    npcs: [{ type: "worker", x: 130, view: "se" }, { type: "worker_woman", x: 166, view: "se" },
+           { type: "officer", x: 250, patrol: [210, 345] }],
+    wallscreen: { x: 283, y: 64, size: "9px", color: "#0a1712", shadow: { x: 1, y: 1, color: "rgba(190,230,215,0.55)", blur: 1 },
+                  lines: ["CONSENT\n99.8%", "UPGRADE\nDAY", "ALWAYS\nON"], period: 2000 },   // two lines on the panel (centre x283 y40-77); light glow shadow lifts the dark text
+    triggers: [{ id: "lunch_a", x: 100 }, { id: "lunch_b", x: 205 }, { id: "lunch_c", x: 300 }],
   },
-  // The manifest desk (W2): the same relay hall, a different desk. Reuses the relay-hall art.
+  // The manifest desk (W2): the same relay hall, the sorting desk with the CRT at its centre.
   manifest: {
-    title: "Relay Hall 7", width: 542, spawn: 40, bg: "relayhall", journey: true, noBag: true, wall: 0x262a30, floor: 0x17181b,
-    things: { supervisor: { x: 120, label: "Supervisor", reach: 44 }, desk: { x: 300, label: "Manifest desk" } },
-    npcs: [{ type: "worker_oldman", x: 120, face: -1 }],
+    title: "Relay Hall 7", width: 545, spawn: 40, bg: true, journey: true, noBag: true, wall: 0x262a30, floor: 0x17181b,
+    things: { supervisor: { x: 72, label: "Supervisor", reach: 44 }, desk: { x: 288, label: "Manifest desk" } },
+    npcs: [{ type: "worker_oldman", x: 72, face: -1 }, { type: "worker", x: 430, view: "back" }],
   },
   // --- the journey (opening): Central Station -> gates -> the train to the coast -------------------
   concourse: {
@@ -76,8 +79,13 @@ export const CITY_ROOMS = {
     title: "Saltgate station", width: 420, spawn: 70, bg: true, journey: true, rain: true, night: true,
     wall: 0x23272c, floor: 0x15171a,
     exits: { town: { x: 405, to: "saltgate_street", at: 30, label: "Town" } },
-    npcs: [{ type: "worker_oldwoman", x: 190, view: "sw" }],
-    triggers: [{ id: "note", x: 168 }],
+    umbrellas: true,                                               // the rain: everyone here holds an open umbrella
+    // the old woman walks up to him, hands him the note, then walks on down the platform (main.js); gone on later visits
+    npcs: [{ type: "worker_oldwoman", x: 262, view: "sw", id: "notewoman", unless: "note" },
+           { type: "worker", x: 118, view: "se" },                 // waiting in the shelter
+           { type: "worker_woman", x: 300, view: "back" },         // at the rail, looking at the sea
+           { type: "officer", x: 372, face: -1 }],                 // by the gate to town, watching the platform
+    walkers: 1,                                                    // now and then someone comes in from town and walks the platform
   },
   saltgate_street: {
     title: "Saltgate", width: 420, spawn: 40, bg: true, journey: true, rain: true, night: true,

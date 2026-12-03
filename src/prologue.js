@@ -120,7 +120,7 @@ export function playPrologue(done, { from = "P0", until = null } = {}) {
   root.id = "prologue";
   root.innerHTML = `
     <img class="bg" alt="">
-    <div class="title"><h1>LANTERN ISLE</h1><p>${matchMedia("(pointer: coarse)").matches ? "Tap to begin" : "Press Enter"}</p></div>
+    <div class="title"><h1>QUIET HOURS</h1><p>${matchMedia("(pointer: coarse)").matches ? "Tap to begin" : "Press Enter"}</p></div>
     <div class="pcard"></div>
     <div class="sheet letter"></div>
     <div class="keys">[&larr;] back &nbsp;·&nbsp; [Enter] next &nbsp;·&nbsp; [Esc] skip</div>`;
@@ -206,8 +206,8 @@ export function playPrologue(done, { from = "P0", until = null } = {}) {
 
   function onKey(e) {
     if (finished) return;
-    if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); advance(); }
-    else if (e.key === "ArrowLeft" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); back(); }
+    if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight" || e.key === "l") { e.preventDefault(); e.stopPropagation(); advance(); }
+    else if (e.key === "ArrowLeft" || e.key === "Backspace" || e.key === "h") { e.preventDefault(); e.stopPropagation(); back(); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(); }
     else e.stopPropagation();              // nothing else reaches the game while the cards are up
   }

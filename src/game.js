@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { CITY_ROOMS, drawPlaceholder } from "./rooms.js";
 import { preloadNPCs, People } from "./npcs.js";
 import { city, panelOpen, ITEMS, SLOTS } from "./city.js";
+import { sfx } from "./audio.js";
 
 // Side-view lighthouse room: dark, lit by the keeper's lantern, Mabel's screen and the moon.
 const VIEW_H = 180;
@@ -38,12 +39,15 @@ const HANDS = {
 const SPRITE_CX = 42;   // horizontal centre of the 84 px frame
 
 // Items he can hold (hotbar). Grip: where the hand holds the little sprite (fraction of its size).
-const HELD_ITEMS = ["phone", "ticket", "coffee", "newspaper", "cigarettes", "umbrella", "note", "keys", "notebook", "fieldnotes", "torch", "cig", "cig_lit"];
+const HELD_ITEMS = ["phone", "ticket", "coffee", "americano", "latte", "espresso", "sandwich", "newspaper", "cigarettes", "umbrella", "note", "keys", "notebook", "fieldnotes", "torch", "cig", "cig_lit"];
 // where his mouth is (the cigarette sits here when it's not in his hand), per pose
 const MOUTH = { stand: [45, 20], walk: [49, 23] };
+const STEP_FRAMES = [1, 4];
+const STUB_T = 1.45;          // seconds: dropping a cigarette, stepping on it, grinding it out, stepping back   // walk-cycle frames (1-based) where a foot lands: a footstep plays
 const GRIP = { phone: [0.5, 0.6], ticket: [0.5, 0.5], coffee: [0.5, 0.5], newspaper: [0.4, 0.6],
                cigarettes: [0.5, 0.5], umbrella: [0.33, 0.07], cig: [0.25, 0.5], cig_lit: [0.25, 0.5], umbrella_open: [22 / 41, 1],
-               note: [0.5, 0.5], keys: [0.4, 0.2], notebook: [0.5, 0.5], fieldnotes: [0.5, 0.5], torch: [0.3, 0.5] };
+               note: [0.5, 0.5], keys: [0.4, 0.2], notebook: [0.5, 0.5], fieldnotes: [0.5, 0.5], torch: [0.3, 0.5],
+               americano: [0.5, 0.5], latte: [0.5, 0.5], espresso: [0.5, 0.5], sandwich: [0.5, 0.5] };
 // a closed umbrella or a cigarette hangs from a straight arm; everything else is held up in front of him
 const ARM_DOWN = new Set(["umbrella", "cigarettes"]);
 
@@ -55,7 +59,7 @@ const JUMP_LIFT = [0, 0, 0, 2, 10, 12, 4, 0];
 // room: where to start ("lighthouse" or a city room). onRoomChange(room) is called after every door.
 export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false, onLit = null, paused = () => false,
                             room = "lighthouse", onRoomChange = null, onCheck = null, onGate = null, onArrive = null,
-                            onUse = null, onTrigger = null, canExit = null, onCaught = null }) {
+                            onUse = null, onTrigger = null, canExit = null, onCaught = null, onWatch = null, onEnter = null, onStep = null }) {
   const busy = () => ui.isOpen() || paused() || panelOpen() || !!currentRoom?.scanning;
 
   // 1-9: hold that slot (again: put it away)   F: use what he's holding.
@@ -98,6 +102,10 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.load.image("stand", "/sprites/keeper_south-east.png");                // island: lantern hand out, other hand in pocket
       this.load.image("stand_city", "/sprites/keeper_south-east_pockets.png");  // city: both hands in his pockets
       this.load.image("stand_hold", "/sprites/keeper_south-east_hold.png");     // elbow bent, holding something up
+      this.load.spritesheet("cig_light", "/sprites/keeper_light.png", { frameWidth: 84, frameHeight: 84 });   // forearm up / hands cupped at his mouth
+      this.load.spritesheet("cig_stub", "/sprites/keeper_stub.png", { frameWidth: 84, frameHeight: 84 });     // dropping it / foot on it
+      this.load.spritesheet("cig_light_umb", "/sprites/keeper_light_umb.png", { frameWidth: 84, frameHeight: 84 });   // the same, umbrella up
+      this.load.spritesheet("cig_stub_umb", "/sprites/keeper_stub_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.spritesheet("walk_hold", "/sprites/keeper_walk_hold.png", { frameWidth: 84, frameHeight: 84 });
       this.load.spritesheet("walk_city", "/sprites/keeper_walk_pockets.png", { frameWidth: 84, frameHeight: 84 });
       // the same three poses + his far arm forward, holding the umbrella up (both hands busy)
@@ -179,11 +187,18 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.player = this.add.sprite(this.spawnX, FLOOR + 1, this.standKey).setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
       this.facing = this.spawnFacing;
       this.player.setFlipX(this.facing < 0);
+      this.playerShadow = this.add.ellipse(this.spawnX, FLOOR + 2, 28, 8, 0x000000, 0.42).setDepth(2);   // a soft contact shadow at his feet
+      // footsteps: a foot lands on frames 1 and 4 of every 6-frame walk cycle (adjust STEP_FRAMES if they drift)
+      this.player.on("animationupdate", (anim, frame) => {
+        if (anim.key.startsWith("walk") && STEP_FRAMES.includes(frame.index) && !this.jumping) onStep?.(this.roomKey);
+      });
 
       // City people: queues, gates, commuters, officers
       this.people = this.isLighthouse ? null
-        : new People(this, this.room, FLOOR, { active: (q) => (q.gate ? !!city.boarding(q.gate) : true) });
+        : new People(this, this.room, FLOOR, { active: (q) => (q.gate ? !!city.boarding(q.gate) : true),
+                                               hide: (n) => !!(n.unless && city.flags[n.unless]) });   // npc.unless: gone once that flag is set
       if (this.room.journey) this.makeJourneyHud();
+      onEnter?.(this.roomKey, this);                       // every way into a room (door, scripted move, reload)
       this.makeWeather();
       // people drawn by hand (Ines in the alley): a pure black shape, she can step out of the dark and fade back into it
       this.figures = {};
@@ -208,6 +223,11 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       // hotbar + whatever is in his hand (not on the island: there the hand holds the lantern)
       this.heldImg = this.add.image(0, 0, "held_phone").setVisible(false).setDepth(4).setTint(0xb8b8b8);
       this.mouthImg = this.add.image(0, 0, "held_cig_lit").setVisible(false).setDepth(4).setTint(0xc8c8c8);
+      // lighting up: a lighter flame at the tip, a hot core, a warm glow on his face (only while lighting)
+      this.flame = this.add.rectangle(0, 0, 1, 3, 0xff9d3a).setOrigin(0.5, 1).setDepth(4.2).setVisible(false);
+      this.flameCore = this.add.rectangle(0, 0, 1, 1, 0xfff1b8).setOrigin(0.5, 1).setDepth(4.3).setVisible(false);
+      this.flameGlow = this.glow(0, 0, 0xff8f3a, 0.16, 0).setDepth(4.1);
+      this.cigAct = null; this.cigT = 0; this.stompY = 0;   // cigAct: "light" | "stub" while one plays (he stands still)
       // the umbrella in his other hand (when it's up and this hand holds something else): behind his body
       this.umbImg = this.add.image(0, 0, "umbrella_front").setVisible(false).setDepth(2.5);
       this.caseImg = this.add.image(0, 0, "suitcase").setOrigin(0.5, 0).setVisible(false).setDepth(2.9).setTint(0xb0b0b0);
@@ -254,7 +274,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       cam.fadeIn(300, 0, 0, 0);
 
       // Controls (false: don't block these keys in the terminal / text boxes)
-      this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D,SHIFT", false);
+      this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D,H,L,SHIFT", false);
       this.jumping = false;
       this.input.keyboard.on("keydown-SPACE", (event) => {
         if (busy() || this.jumping) return;
@@ -354,6 +374,23 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.screenText = this.add.text(sc.x, sc.y, "", {
           fontFamily: "monospace", fontSize: "7px", lineSpacing: 1, color: sc.light ? "#1d2a30" : "#e3b15c",
         }).setDepth(1.2);
+      }
+      // a looping wall screen (the canteen propaganda loop): one line at a time, cycled on a timer.
+      // Supersample: render at SSx the display size and scale down, so it stays crisp under the camera zoom.
+      const ws = this.room.wallscreen;
+      if (ws) {
+        const SS = 4, px = parseInt(ws.size || "8", 10);
+        const label = this.add.text(ws.x, ws.y, ws.lines[0], {
+          fontFamily: "monospace", fontSize: `${px * SS}px`, color: ws.color || "#223038",
+          align: "center", lineSpacing: SS, fontStyle: "bold",
+        }).setOrigin(0.5).setDepth(1.2).setScale(1 / SS);
+        if (ws.shadow) {                                     // offsets are display px; scale up for the supersampled canvas
+          const sh = ws.shadow;
+          label.setShadow((sh.x ?? 1) * SS, (sh.y ?? 1) * SS, sh.color || "rgba(0,0,0,0.5)", (sh.blur || 0) * SS, false, true);
+        }
+        let i = 0;
+        this.time.addEvent({ delay: ws.period || 2200, loop: true,
+          callback: () => { i = (i + 1) % ws.lines.length; label.setText(ws.lines[i]); } });
       }
       this.hudTimer = 0;
       this.updateJourneyHud();
@@ -569,12 +606,15 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     placeHeld(hx, hy, back, dt, mouth) {
       const held = city.held();
       const lit = city.lit > 0;
+      this.lastHand = [hx, hy]; this.lastMouth = mouth;   // where a dropped cigarette starts from (stubCig)
       let key = held && held !== "lantern" && `held_${held}`, grip = GRIP[held];
       if (held === "cigarettes") {
         if (city.cig === "mouth") key = null;
         else { key = lit ? "held_cig_lit" : "held_cig"; grip = GRIP.cig; }
       }
       if (held === "umbrella" && city.umbrellaOpen) { key = "umbrella_open"; grip = GRIP.umbrella_open; }
+      if (this.cigAct === "stub" && held !== "umbrella") key = null;   // dropping / grinding it out: that hand is empty a moment
+      if (key && (!grip || !this.textures.exists(key))) key = null;   // no art for this item: draw nothing, never crash the frame
       const f = this.facing < 0;
       if (key) this.heldImg.setTexture(key).setVisible(true).setFlipX(f).setOrigin(f ? 1 - grip[0] : grip[0], grip[1])
         .setPosition(hx, hy).setDepth(back ? 2 : 4);
@@ -593,13 +633,25 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       }
 
       // between his lips: filter at the mouth, the glowing tip out in front
-      const inMouth = lit && city.cig === "mouth" && !back;
+      const inMouth = lit && city.cig === "mouth" && !back && this.cigAct !== "stub";
+      const catching = this.cigAct === "light" && this.cigT > 0.3;   // the flame's still on it: the tip hasn't caught yet
       this.mouthImg.setVisible(inMouth);
-      if (inMouth) this.mouthImg.setFlipX(f).setOrigin(f ? 1 : 0, 0.5).setPosition(mouth[0], mouth[1]);
+      if (inMouth) this.mouthImg.setTexture(catching ? "held_cig" : "held_cig_lit")
+        .setFlipX(f).setOrigin(f ? 1 : 0, 0.5).setPosition(mouth[0], mouth[1]);
+
+      // lighting up: the lighter's flame at the tip, flickering, and its warm light on his face
+      const flaming = this.cigAct === "light" && this.cigT > 0.25 && inMouth;
+      this.flame.setVisible(flaming); this.flameCore.setVisible(flaming);
+      if (flaming) {
+        const fx = mouth[0] + 5 * this.facing + (Math.random() < 0.3 ? this.facing : 0), fy = mouth[1] + 2;
+        this.flame.setPosition(fx, fy).setSize(1, 2 + Math.floor(Math.random() * 3));
+        this.flameCore.setPosition(fx, fy);
+        this.flameGlow.setPosition(fx, fy - 2).setAlpha(0.4 + Math.random() * 0.2);
+      } else this.flameGlow.setAlpha(0);
 
       // a thin thread of smoke from the lit end
       let tip = null;
-      if (inMouth) tip = [mouth[0] + 4 * this.facing, mouth[1]];
+      if (inMouth && !catching) tip = [mouth[0] + 4 * this.facing, mouth[1]];
       else if (lit && key === "held_cig_lit") tip = [hx + 3 * this.facing, hy];
       if (tip && (this.smoke -= dt) <= 0) {
         this.smoke = 0.28;
@@ -609,7 +661,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       }
 
       // coffee: faint wisps of steam curling up from the lid
-      if (held === "coffee" && key && !back && (this.steam -= dt) <= 0) {
+      if (["coffee", "americano", "latte", "espresso"].includes(held) && key && !back && (this.steam -= dt) <= 0) {
         this.steam = 0.16 + Math.random() * 0.08;
         const cup = this.heldImg.getBounds();
         const x = cup.centerX + (Math.random() * 3 - 1.5), y = cup.top;
@@ -645,6 +697,72 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, size, size);
       tex.refresh();
+    }
+
+    // --- cigarettes: lighting one, and putting one out ---------------------------------------------
+    // he stops, cups a lighter to the cigarette at his lips: a flame flickers, the tip catches, then a long first draw
+    lightCig() {
+      if (this.cigAct) return;
+      this.cigAct = "light"; this.cigT = 1.1;
+      sfx("lighter", 0.7);
+    }
+    // the first draw: a bigger cloud than the usual thread of smoke, drifting forward and up
+    exhale() {
+      const m = this.lastMouth; if (!m) return;
+      for (let i = 0; i < 7; i++) this.time.delayedCall(i * 70, () => {
+        const puff = this.add.rectangle(m[0] + 3 * this.facing, m[1] + 1, 2, 2, 0xd4d9dd, 0.7).setDepth(4);
+        this.tweens.add({ targets: puff, x: m[0] + (10 + Math.random() * 12) * this.facing, y: m[1] - 8 - Math.random() * 10,
+                          scaleX: 3, scaleY: 2.5, alpha: 0, duration: 1500 + Math.random() * 500, onComplete: () => puff.destroy() });
+      });
+    }
+    // which gesture frame he's in right now: [texture, frame] or null.
+    //   (with the umbrella up: the same frames with his other hand on the handle)
+    //   lighting (1.1 s): forearm up, hands cupped at his mouth (while the flame's on it), forearm down again
+    //   stubbing (STUB_T s): arm out as he drops it, then he lifts his foot and brings it down on it, grinds, lifts off
+    cigPose() {
+      if (!this.cigAct) return null;
+      const umb = this.umbFar ? "_umb" : "";              // umbrella up in his other hand: the frames with that hand gripping it
+      if (this.cigAct === "light") {
+        const t = 1.1 - this.cigT;
+        return ["cig_light" + umb, t < 0.15 || this.cigT < 0.15 ? 0 : 1];
+      }
+      const t = STUB_T - this.cigT;                      // drop, lift, press, grind (heel back and forth), lift off
+      const f = t < 0.45 ? 0 : t < 0.62 ? 1 : t < 0.78 ? 2 : t < 1.26 ? 3 + (Math.floor((t - 0.78) / 0.08) % 2) : 5;
+      return ["cig_stub" + umb, f];
+    }
+    // drop it and grind it out: the butt falls in front of his feet, a dip as he leans on it, sparks, a last wisp;
+    // the dead butt lies on the floor a while. from: "mouth" | "hand" (where it fell from)
+    stubCig(from = "hand") {
+      const start = (from === "mouth" ? this.lastMouth : this.lastHand);
+      if (!start || this.cigAct === "stub") return;
+      this.cigAct = "stub"; this.cigT = STUB_T;
+      // it lands under his front shoe, and that foot comes straight down on it; drawn behind him, so the shoe covers it
+      const dir = this.facing, fx = Math.round(this.player.x + 7 * dir), fy = FLOOR;
+      const butt = this.add.rectangle(start[0], start[1], 3, 1, 0xd8d4cc).setDepth(2.95);
+      const ember = this.add.rectangle(start[0] + 2 * dir, start[1], 1, 1, 0xff7a2a).setDepth(2.96);
+      this.tweens.add({ targets: butt, x: fx, y: fy, duration: 280, ease: "Quad.easeIn" });
+      this.tweens.add({ targets: ember, x: fx + 2 * dir, y: fy, duration: 280, ease: "Quad.easeIn" });
+      this.time.delayedCall(300, () => {                 // it lands: the ember glows on the wet floor a moment
+        this.tweens.add({ targets: ember, alpha: 0.5, duration: 120, yoyo: true, repeat: 1 });
+      });
+      this.time.delayedCall(640, () => {                 // his foot comes down on it (the press frame): weight on it, grind, out
+        sfx("scuff", 0.8);
+        this.tweens.add({ targets: this, stompY: 1, duration: 110, yoyo: true });
+        for (let i = 0; i < 4; i++) {
+          const sp = this.add.rectangle(fx + 2 * dir, fy - 1, 1, 1, 0xffa040).setDepth(3.4);
+          this.tweens.add({ targets: sp, x: sp.x + (Math.random() * 10 - 5), y: fy - 2 - Math.random() * 5, alpha: 0,
+                            duration: 250 + Math.random() * 200, onComplete: () => sp.destroy() });
+        }
+        ember.setFillStyle(0x3a3836);                     // dead
+        for (let i = 0; i < 3; i++) this.time.delayedCall(i * 120, () => {
+          const w = this.add.rectangle(fx, fy - 1, 2, 1, 0xd4d9dd, 0.6).setDepth(3.4);
+          this.tweens.add({ targets: w, y: fy - 12 - Math.random() * 6, x: fx + (Math.random() * 6 - 3), scaleY: 2, alpha: 0,
+                            duration: 1200, onComplete: () => w.destroy() });
+        });
+      });
+      this.time.delayedCall(6000, () => {               // the butt lies there a while, then it's just part of the floor
+        this.tweens.add({ targets: [butt, ember], alpha: 0, duration: 1500, onComplete: () => { butt.destroy(); ember.destroy(); } });
+      });
     }
 
     glow(x, y, color, scale, alpha) {
@@ -794,6 +912,8 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         if ((this.hudTimer -= dt) <= 0) { this.hudTimer = 0.25; this.updateJourneyHud(); }
       }
       this.people?.update(time, dt);
+      // an officer facing him, close enough to see: he notices anything out of place (torch lit in the light, a cigarette)
+      if (onWatch && this.people && !busy() && !this.jumping && !this.leaving && this.people.watching(this.player.x)) onWatch(this.roomKey, this.dark);
       if ((this.barTimer = (this.barTimer ?? 0) - dt) <= 0) { this.barTimer = 0.25; this.refreshHotbar(); }
       this.updateWeather(dt);
       if (this.leaving) return;
@@ -835,7 +955,14 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (this.hotbar) {                                   // holding something: one hand out of his pocket
         if (city.lit > 0) {
           city.lit = Math.max(0, city.lit - dt);
-          if (city.lit === 0) { city.cig = "hand"; this.refreshHotbar(); }   // burnt out: the next one is back in his hand
+          if (city.lit === 0) {                             // burnt down: he drops the butt and grinds it out; the next one is in his hand
+            const from = city.cig; city.cig = "hand"; this.refreshHotbar();
+            this.stubCig(from); this.toast("Down to the filter. He drops it and grinds it out.");
+          }
+        }
+        if (this.cigAct && (this.cigT -= dt) <= 0) {      // lighting / stubbing finished
+          const was = this.cigAct; this.cigAct = null;
+          if (was === "light") this.exhale();
         }
         let held = city.held();
         if (held === "cigarettes" && city.cig === "mouth") held = null;       // it's in his mouth: hands back in his pockets
@@ -868,7 +995,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         if (this.using) { this.people?.served(this.using); this.lastMove = 0; }   // done at the kiosk: out of the queue
         this.using = null;
         const k = this.keys;
-        moving = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
+        moving = (k.RIGHT.isDown || k.D.isDown || k.L.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown || k.H.isDown ? 1 : 0);   // arrows, A/D, or vim h/l
         hurry = k.SHIFT.isDown;                           // hold Shift to run (a faster walk)
         let stopAt = null;
         const pp = this.people;
@@ -882,6 +1009,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
             if (!moving) this.facing = q.toward;
           }
         }
+        if (this.cigAct) moving = 0;                      // lighting up / stubbing one out: he stands still for it
         if (moving) {
           this.facing = moving;
           const oldX = p.x;
@@ -911,8 +1039,15 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         }
         const near = this.nearestThing();
         if (!moving && !this.jumping) {
+          const pose = this.cigPose();
+          // lighting up / stubbing one out: his own gesture frames (not with the umbrella up: those poses carry it)
+          if (pose) {
+            p.anims.stop();
+            if (p.texture.key !== pose[0] || p.frame.name !== pose[1]) p.setTexture(pose[0], pose[1]).setOrigin(0.5, FEET.stand);
+            p.setFlipX(this.facing < 0);
+          }
           // standing next to something he can use (I): he turns to face it, back to us
-          if (near) this.faceThing(near);
+          else if (near) this.faceThing(near);
           else if (p.texture.key !== this.standKey || p.anims.isPlaying) {
             p.anims.stop();
             p.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
@@ -942,7 +1077,11 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       // lantern hangs from his hand: find the hand in the current frame
       const atDesk = p.texture.key === "back";              // back to us: the lantern hangs in front of him, out of sight
       const lift = this.jumping ? JUMP_LIFT[(p.anims.currentFrame?.index ?? 1) - 1] || 0 : 0;
-      p.y = FLOOR + 1 - lift;
+      p.y = FLOOR + 1 - lift + (this.stompY || 0);       // stompY: he leans onto one foot, grinding out a cigarette
+      if (this.playerShadow) {                              // the shadow stays on the floor (doesn't rise with a jump) and shrinks a touch mid-air
+        this.playerShadow.x = Math.round(p.x);
+        this.playerShadow.setScale(Math.max(0.6, 1 - lift / 40), 1).setVisible(!this.dark);
+      }
       let hand, feetRow;
       if (atDesk) { hand = HANDS.back; feetRow = FEET.back * 84; }
       else if (!this.jumping && p.anims.isPlaying && p.anims.currentAnim?.key === this.walkKey) {
@@ -984,7 +1123,8 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
           this.caseImg.setFlipX(this.facing < 0);
         }
         const m = walking ? MOUTH.walk : MOUTH.stand;
-        const mouth = [Math.round(p.x + (m[0] - SPRITE_CX) * this.facing), Math.round(p.y + m[1] - feetRow)];
+        const bowed = this.cigPose() ? 1 : 0;              // in the gesture frames his head is bowed a pixel
+        const mouth = [Math.round(p.x + (m[0] - SPRITE_CX) * this.facing), Math.round(p.y + m[1] + bowed - feetRow)];
         this.placeHeld(Math.round(nearHand[0]), Math.round(nearHand[1]), atDesk, dt, mouth);
       }
       this.roomBright?.colorMatrix.brightness(1 + ROOM_BRIGHT * lv);

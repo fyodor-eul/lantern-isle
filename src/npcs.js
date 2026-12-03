@@ -17,6 +17,8 @@ const WORKERS = TYPES.slice(0, 4);
 const VIEWS = { east: "east", se: "south-east", sw: "south-west", back: "north-east", backl: "north-west" };
 const FEET_SIDE = 77 / 96, FEET_34 = 75 / 96;       // feet rows in the 96 px frames (3/4 views sit a little into the floor)
 const SPEED = 28, SPACING = 17, TINT = 0xa8a8a8;
+const UMB_HAND = 34;                   // umbrella handle: px above the feet (96 px frames, heads ~62-70 px up)
+const UMB_LIFT = { officer: 4 };      // the officer's cap is taller
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const BAGS = ["suitcase", "holdall"];
 const HAND = [50, 47];                               // the near hand (in his pocket) in the 96 px side frames
@@ -31,8 +33,9 @@ export function preloadNPCs(scene) {
 
 export class People {
   // active(q): is this queue open right now (train gates: only while boarding)
-  constructor(scene, room, FLOOR, { active = () => true } = {}) {
-    this.s = scene; this.room = room; this.FLOOR = FLOOR; this.active = active;
+  // hide(n): leave this standing npc out this visit (e.g. someone who has already done their part)
+  constructor(scene, room, FLOOR, { active = () => true, hide = () => false } = {}) {
+    this.s = scene; this.room = room; this.FLOOR = FLOOR; this.active = active; this.hide = hide;
     this.all = [];            // every person
     this.checked = new Set(); // officers who have already checked Elias this visit
     for (const t of TYPES) if (!scene.anims.exists(`npc_${t}_walk`))
@@ -60,7 +63,9 @@ export class People {
     }
     // standing people and officers
     for (const n of room.npcs || []) {
+      if (this.hide(n)) continue;
       const p = this.person(n.type, n.x, n.view || "east");
+      p.id = n.id;                                       // a named npc the story can move (byId)
       p.view = n.view || "east"; p.face = n.face ?? 1;
       p.spr.setFlipX(p.view === "east" && p.face < 0);
       if (n.patrol) { p.patrol = n.patrol; p.dir = 1; p.pause = 0; }
@@ -75,7 +80,11 @@ export class People {
   person(type, x, view = "east") {
     const spr = this.s.add.sprite(Math.round(x), this.FLOOR + 1, `npc_${type}_${view}`)
       .setOrigin(0.5, view === "east" ? FEET_SIDE : FEET_34).setDepth(2.6).setTint(TINT);
-    const p = { spr, type, x, face: 1, view };
+    const shadow = this.s.add.ellipse(Math.round(x), this.FLOOR + 2, 28, 8, 0x000000, 0.45).setDepth(2);   // contact shadow at the feet
+    const p = { spr, shadow, type, x, face: 1, view };
+    if (this.room.umbrellas)                                     // rain: everyone under an open umbrella (handle at hand height)
+      p.umb = this.s.add.image(Math.round(x), this.FLOOR + 1 - UMB_HAND - (UMB_LIFT[type] || 0), "umbrella_open")
+        .setOrigin(22 / 41, 1).setDepth(2.65).setTint(TINT);
     if (this.room.luggage && type !== "officer" && Math.random() < 0.65)
       p.bag = this.s.add.image(0, 0, pick(BAGS)).setTint(TINT);
     this.all.push(p);
@@ -105,7 +114,13 @@ export class People {
 
   // walk to x, fade out there, then gone
   leave(p, x) { p.leaving = x; p.view = "east"; }
-  remove(p) { p.spr.destroy(); p.bag?.destroy(); this.all = this.all.filter((o) => o !== p); }
+  byId(id) { return this.all.find((p) => p.id === id && !p.gone && !p.fading); }
+  // walk up to target (anything with .x, e.g. the player) and stop beside him, turned to face him; then onReach().
+  // onReach() returning false means "not now" (he's in a dialogue): she waits there and tries again.
+  seek(p, target, onReach, { gap = 22, speed = 24 } = {}) {
+    p.seek = { target, onReach, gap, speed }; p.leaving = undefined; p.patrol = null;
+  }
+  remove(p) { p.spr.destroy(); p.bag?.destroy(); p.shadow?.destroy(); p.umb?.destroy(); this.all = this.all.filter((o) => o !== p); }
   // step into a gate in the back wall: turn away, a step up, fade
   through(p) {
     p.gone = true;
@@ -248,9 +263,17 @@ export class People {
     for (const q of this.queues) this.updateQueue(q, dt, ms);
 
     // people leaving (served, commuters, a shut gate): walk to the door, fade, gone
+    for (const p of this.all) {
+      const sk = p.seek;
+      if (!sk || p.gone || p.fading) continue;
+      const side = p.x >= sk.target.x ? 1 : -1;                // she stops on whichever side she came from
+      p.view = "east"; p.face = -side;                          // turned towards him when she stops
+      if (this.walkTo(p, sk.target.x + side * sk.gap, dt, sk.speed) && Math.abs(p.x - sk.target.x) <= sk.gap + 4)
+        if (sk.onReach() !== false) p.seek = null;
+    }
     for (const p of [...this.all]) {
       if (p.leaving === undefined || p.fading || p.gone) continue;
-      if (this.walkTo(p, p.leaving, dt, p.commuter ? 34 : SPEED)) {
+      if (this.walkTo(p, p.leaving, dt, p.speed ?? (p.commuter ? 34 : SPEED))) {   // p.speed: someone slower (or quicker)
         p.fading = true;
         this.s.tweens.add({ targets: p.spr, alpha: 0, duration: 350, onComplete: () => this.remove(p) });
       }
@@ -269,6 +292,10 @@ export class People {
     }
 
     for (const p of this.all) if (!p.gone) p.spr.x = Math.round(p.x);
+    for (const p of this.all) if (p.shadow) { p.shadow.x = Math.round(p.x); p.shadow.setAlpha(0.45 * p.spr.alpha); }   // follow, and fade in/out with the sprite
+    for (const p of this.all) if (p.umb) {                       // the umbrella goes where they go (a little forward, in the near hand)
+      p.umb.setPosition(p.spr.x + (p.spr.flipX ? -2 : 2), p.spr.y - UMB_HAND - (UMB_LIFT[p.type] || 0)).setAlpha(p.spr.alpha);
+    }
     for (const p of this.all) if (p.bag) this.placeBag(p);
   }
 

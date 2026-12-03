@@ -157,8 +157,8 @@ export function openFieldNotes(entries, fresh = new Set(), done) {
   const page = el.querySelector(".fn-page");
   const key = (e) => {
     e.stopPropagation();
-    if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); page.scrollTop += 60; }
-    else if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); page.scrollTop -= 60; }
+    if (e.key === "ArrowDown" || e.key === "s" || e.key === "j") { e.preventDefault(); page.scrollTop += 60; }
+    else if (e.key === "ArrowUp" || e.key === "w" || e.key === "k") { e.preventDefault(); page.scrollTop -= 60; }
     else if (["Escape", "Enter", "f", "F"].includes(e.key)) { e.preventDefault(); close(); }
   };
   const close = () => { window.removeEventListener("keydown", key, true); el.remove(); open = null; done?.(); };
