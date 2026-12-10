@@ -1,5 +1,7 @@
 # Lantern Isle: Full Story Script
 
+> The working plan (phases, and decisions not yet written into the chapters below) is in [plan.md](plan.md).
+
 A dark, quiet story in two parts, set in a country where everything is watched. Every puzzle is solved in a real Linux shell, mostly on **Mabel**, the old server in Lantern Isle's lighthouse, and every solved puzzle moves the story forward.
 
 - **Story 1: The Assignment.** Elias is sent to Lantern Isle to find whoever is tampering with Mabel. He finds him. The player believes they've done the right thing.
@@ -37,7 +39,7 @@ Two records, kept apart on purpose:
 5. [Locations](#locations)
 6. [Location art (loading screens and story cards)](#location-art-loading-screens-and-story-cards)
 7. **Story 1: The Assignment**
-   - [Opening](#opening) (title, cold open, Lantern Isle, the assignment; then the playable journey: Central Station to Saltgate)
+   - [Opening](#opening) (title, cold open, Lantern Isle, Day Shift at Relay Hall 7, the assignment; then the playable journey: Central Station to Saltgate)
    - [Prologue: The Crossing](#prologue-the-crossing)
    - [Chapter 1: The Lighthouse](#chapter-1-the-lighthouse)
    - [Chapter 2: The Bakery](#chapter-2-the-bakery)
@@ -598,7 +600,7 @@ Order: **title → cold open → Lantern Isle → the assignment → playable: C
    - **Part 3, reading text:** `tail` (04:00) · `grep` (no carrier) · `grep | wc -l` (4) · `grep -v` (**03:05**: an unlisted login. The cold open's time, once more.)
    - **Part 4, permissions, search, editing:** `chmod +x` + `./check.sh` (7731) · `find` (token.txt: K-519) · `sed -i` (OLD-7 → HALL-7) · `awk` (VOSS, over 40 hours) · `nano` (notice.txt: 23:00 → 22:00)
    - **VM needs:** `nano` and `sudo` in the image (`apk add nano sudo` in ?build mode; let his account use sudo; then a new snapshot). Without nano, the hint points to `vi`. Without sudo, line 10 uses `su -c` instead, and the drill sets root's password to relay7 for the session (the form and `drill` say so).
-5. **The supervisor:** *"Seventeen of seventeen. Pass."* / *"The line at 03:05?"* / *"Not a relay."* / *"Drill data. Ignore it."* He hands back the torch. *"And this came for you. Sealed. From upstairs."* / *"Don't open it here."*
+5. **The supervisor:** *"Every line. Pass."* / *"The line at 03:05?"* / *"Not a relay."* / *"Drill data. Ignore it."* He hands back the torch. *"And this came for you. Sealed. From upstairs."* / *"Don't open it here."*
 
 Then P1: the letter, at home. The next morning, Central Station.
 
@@ -770,15 +772,54 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 
 # Chapter 1: The Lighthouse
 
-**Tools:** `cat`, `ls -a`, `tail`, `find`, `grep`, `cp`
+**Tools:** `cat`, `ls -a`, `tail -n`, `find` (`-name`, `-mtime`), `grep -c`, `ls -l`, `cp -p`
 
-**Chapter summary:** The investigation begins. Elias reads Ines's handover note and follows her trail through Mabel's files: a note, a hidden folder, a long logbook, and a journal hidden where Mabel keeps her own things. The journal confirms her report: someone logs in at 3am from the abandoned weather station. He makes a safe copy of the evidence. Tobias watches every command, taking notes.
+**Chapter summary:** The investigation begins, and so does the **case file**. Elias reads Ines's handover note
+and follows her trail through Mabel's files: a hidden folder, a long logbook, a journal hidden where Mabel keeps her
+own things. The journal says someone logs in at night from the abandoned weather station. Then he does what an
+investigator does first: asks what changed **last night**. One file did, at **03:05**: the ferry log. He copies the
+evidence with its dates intact. Each thing he confirms writes itself onto the case. Tobias watches every command,
+taking notes.
+
+**What's new in this chapter (December decisions):**
+- **The case file opens.** The report form from the shift becomes *Case 7-L/0312* in the Report tab, and stays
+  there until the finale sends it. Chapter 1 fills its first section, *Findings — Chapter 1*.
+- **It records, it doesn't quiz.** The player solves each puzzle in the terminal; the scene plays; then the
+  confirmed finding **writes itself onto its case line** (like the shift's action lines ticking themselves). No
+  blank form to fill in up front.
+- **Triage starts here.** `find / -mtime -1 -type f`: *what changed last night?* The first of the real-world
+  incident-triage commands that run through Story 1 (then `who`/`last -a` in 5, `ps`/`ss`/`crontab` in 6).
+- **Evidence keeps its dates.** The safe copy is `cp -p`, the flag the shift taught: a copy that claims to be from
+  today is worthless as evidence of last night.
+
+## The case file (as it stands at the end of Chapter 1)
+
+Shown in the Report tab, in the same paper style as the shift's form. Lines start empty (*— not yet established —*)
+and fill as each puzzle is confirmed. The header is filled when the chapter opens.
+
+> **BRIGHTLINE · INCIDENT CASE 7-L/0312**
+> Relay: MABEL (Department 7-L, Lantern Isle) · Reported by: departing keeper (Ines) · Investigator: Relay
+> lineman II, Hall 7 ("Forty-One") · Order: *identify the person responsible. Report.*
+>
+> **Findings — Chapter 1: the lighthouse**
+>
+> | Line | Filled by | Reads |
+> |---|---|---|
+> | Keeper's records | 1.2 + 1.3 | `~/.ines/logbook` (hidden). Last entries point to a journal "where Mabel keeps her own things". |
+> | Keeper's journal | 1.4 | `/var/lib/mabel/.journal.txt` (older copies elsewhere are decoys) |
+> | Night logins | 1.5 | about 03:00, every few days; source: the weather station (named 3 times) |
+> | Changed last night | 1.6 | `/var/lib/mabel/ferry/runs.log`, modified **03:05** |
+> | Evidence preserved | 1.7 | `~/journal.txt`, copied with original dates (`cp -p`) |
+> | Open question | (auto, at 1.7) | *The weather station has been empty for years. Who logs in from it?* |
+
+**Kept apart:** the case is what Elias tells the Ministry. The field notebook is what he keeps for himself. In
+Chapter 1 the notebook gets one line the case never will: *"Her handwriting. 'Be kind to her.'"* (1.1).
 
 ## Scene 1.1: Ines's note
 
 **Setting:** The lighthouse, night. Lantern light. The note on the table, folded once, written in neat handwriting.
 
-**Summary:** The note sets the mystery and points to a file on Mabel.
+**Summary:** The note sets the mystery and points to a file on Mabel. Then the case file opens.
 
 **Script:**
 
@@ -791,7 +832,7 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 
 > *He knew the handwriting before he'd read a word.*
 
-> **Tobias:** "You know her handwriting, sir?"
+> **Tobias:** "You know her handwriting, Lineman?"
 > **Elias:** "We trained together. A long time ago."
 > **Elias:** "Home. The keeper's home folder, then."
 
@@ -799,6 +840,14 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 > *The note points to a file she left on Mabel, in your home folder.*
 > **Task:** Read Ines's note in your home folder. Where did she keep her records?
 > **Solved:** *"A logbook... hidden at home." Of course she hid it.*
+
+> *His phone buzzed once. A form he'd seen yesterday, at the end of the shift, with a new heading.*
+> *INCIDENT CASE 7-L/0312. FINDINGS: —*
+> **Tobias:** "Do you have to write all of it down?"
+> **Elias:** "Only what's true."
+
+> *The Report tab opens on the case. Empty lines, one per finding still to come. **Noted** (field notes): "Her
+> handwriting. 'Be kind to her.'"*
 
 ## Scene 1.2: The hidden folder
 
@@ -840,11 +889,14 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 > *Day 304: Keyword for the next keeper: LANTERN.*
 > *Day 305: Leaving on the morning ferry. Good luck.*
 
+> *Case line filled: **Keeper's records** — `~/.ines/logbook` (hidden).*
+
 ## Scene 1.4: The journal
 
 **Setting:** The terminal. Search results scrolling past. Rain getting heavier against the window.
 
-**Summary:** Elias searches the whole system, filters out decoys and system noise, and finds the real journal by its recent date.
+**Summary:** Elias searches the whole system, filters out decoys and system noise, and finds the real journal by
+its recent date.
 
 **Script:**
 
@@ -855,11 +907,14 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 > **Task:** Find the real journal. It changed in the last few days. What's its full path?
 > **Solved:** */var/lib/mabel: where a server keeps its own state. Clever, Ines.*
 
+> *Case line filled: **Keeper's journal** — `/var/lib/mabel/.journal.txt`.*
+
 ## Scene 1.5: The weather station
 
 **Setting:** The journal on screen. A short, worried text.
 
-**Summary:** The first real clue: logins at 3am from the abandoned weather station, and the ferry logs looking wrong the morning after.
+**Summary:** The first real clue: logins at night from the abandoned weather station, and the ferry logs looking
+wrong the morning after.
 
 **Script:**
 
@@ -876,33 +931,90 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 > **Task:** How many lines in the journal mention the weather station?
 > **Solved:** *Three. Nobody has worked at the weather station in years. So who is logging in from there?*
 
-## Scene 1.6: A safe copy
+> *Case line filled: **Night logins** — about 03:00, every few days; source: the weather station.*
 
-**Setting:** Elias glances at the window. Far up on the hill, through the rain, a dark shape: the weather station. For a moment, a tiny light blinks there. Then nothing.
+## Scene 1.6: Last night (new: triage)
 
-**Summary:** He makes a backup of the journal. A quiet moment of unease, and the first sign that someone is watching.
+**Setting:** Elias pushes the journal aside and sits back. The lantern hisses. On the window, rain; past it, the
+dark.
+
+**Summary:** Ines's journal is days old. The investigator's first question is a fresh one: what changed on Mabel
+*last night*? A whole-system search is mostly noise (logs, caches, his own new files). One file in Mabel's own
+folder stands out, and its time is the cold open's minute.
 
 **Script:**
 
-> **Elias:** "If someone's been reading her mail, they'll come for this too."
+> **Elias:** "She wrote this days ago. Whoever it is didn't stop when she left."
+> **Tobias:** "How would you even know? There's... everything on there."
+> **Elias:** "You don't read everything. You ask what changed."
 
 > **Puzzle 1.6**
-> *If someone is tampering with Mabel, this journal might not stay where it is.*
-> **Task:** Make a safe copy of the journal in your home folder, named journal.txt.
-> **Solved:** *Copied. Whatever happens to Mabel's files now, Ines's words are safe with you.*
+> *Ines's journal says the ferry logs "look wrong the morning after". If someone was on Mabel last night, they
+> left something newer than everything around it.*
+> **Task:** Find the file on Mabel that changed in the last day and isn't system noise. What is it, and when did it
+> change?
+> **Hint 1:** *`find / -mtime -1 -type f` lists files changed in the last day. The errors are folders you can't
+> read: send them away with `2>/dev/null`.*
+> **Hint 2:** *Most of it is the system writing its own logs, and your own files from today. Look where Mabel keeps
+> her own things.*
+> **Hint 3:** *Found it? `ls -l` shows the time.*
+> **Solved:** *`/var/lib/mabel/ferry/runs.log`. Last changed: 03:05.*
 
-## Scene 1.7: Night falls
+> *03:05. Last night he'd been at the window of Room 3 in Saltgate, watching a light blink on the far cliff.*
+> **Elias:** "The same minute."
+> **Tobias:** "The same minute as what?"
+> **Elias:** *(not looking up)* "Nothing. Write down 03:05."
+
+> *Case line filled: **Changed last night** — `/var/lib/mabel/ferry/runs.log`, 03:05.* **Noted** (field notes):
+> *"03:05 again. Saltgate window, last night. Same minute."*
+
+*(The ferry log itself is Chapter 4's subject: here Elias only learns that it was touched, and when. He doesn't
+open it yet; Ama's ferry office is where it makes sense.)*
+
+## Scene 1.7: A safe copy
+
+**Setting:** Elias glances at the window. Far up on the hill, through the rain, a dark shape: the weather station.
+For a moment, a tiny light blinks there. Then nothing.
+
+**Summary:** He makes a copy of the journal that keeps its original dates. A quiet moment of unease, and the first
+sign that someone is watching.
+
+**Script:**
+
+> **Elias:** "If someone's been changing Mabel's files at night, they'll come for this too."
+
+> **Puzzle 1.7**
+> *If someone is tampering with Mabel, this journal might not stay where it is. And a copy that says it was made
+> today proves nothing about last week.*
+> **Task:** Make a safe copy of the journal in your home folder, named journal.txt, keeping its original dates.
+> **Hint:** *The shift's lesson: a plain `cp` stamps the copy with now. `cp -p` keeps the original's time and
+> owner.*
+> **Check:** `~/journal.txt` exists, matches the journal, and its modify time equals the original's.
+> **Solved:** *Copied, dates and all. Whatever happens to Mabel's files now, Ines's words are safe with you.*
+
+> *Case line filled: **Evidence preserved** — `~/journal.txt` (`cp -p`). The case adds its last line for the
+> chapter by itself: **Open question** — the weather station has been empty for years. Who logs in from it?*
+
+*If the player copies without `-p`: the copy exists but the check fails gently. Hint: "The copy says it was made a
+minute ago. Is that true of the journal?" (`ls -l` both and compare.)*
+
+## Scene 1.8: Night falls
 
 **Setting:** The room. Lantern turned low. Mabel's LEDs blinking. Rain.
 
-**Summary:** Chapter close and hook to Chapter 2.
+**Summary:** Chapter close and hook to Chapter 2. The Ministry asks for progress; Elias sends the case as it is.
 
 **Script:**
 
 > *He sat with Mabel a while, listening to her fans.*
 
+> *His phone, on the desk: BRIGHTLINE · 7-L/0312: STATUS?*
+> *He looked at the case. Five lines, and a question.*
+> *[Send: FINDINGS — CHAPTER 1]*
+> *RECEIVED. CONTINUE. ALWAYS ON.*
+
 > **Elias:** "Don't worry. Nobody's replacing you tonight."
-> **Tobias:** *(from the cot by the stairs)* "Technician? Whoever it is... what happens to them? When you find them?"
+> **Tobias:** *(from the cot by the stairs)* "Lineman? Whoever it is... what happens to them? When you find them?"
 > **Elias:** "Get some sleep, Tobias."
 
 > *Mabel's amber light flickered once.*
@@ -910,16 +1022,28 @@ P1 now ends with the travel order: *"TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE 
 > *Chapter 1 complete.*
 > *Tomorrow: the bakery. Marta says her orders have been coming out strange...*
 
+*(The status message is the first time the player sends part of the case. It sets up the finale: the same button,
+the full case, and a name in it.)*
+
 ### Chapter 1 puzzles
 
-| # | Task | Answer / check | Lesson |
-|---|---|---|---|
-| 1.1 | Where did she keep her records? | `logbook` | `cat` reads a file |
-| 1.2 | Find her hidden folder. | `.ines` | `ls -a` shows dotfiles |
-| 1.3 | What's the keyword? | `LANTERN` | `tail -n` reads the end |
-| 1.4 | Find the real journal. | `/var/lib/mabel/.journal.txt` | `find -type f -name -mtime` |
-| 1.5 | Lines mentioning the weather station? | `3` | `grep -c` counts matches |
-| 1.6 | Copy it to `~/journal.txt`. | state check | `cp` |
+| # | Task | Answer / check | Lesson | Case line |
+|---|---|---|---|---|
+| 1.1 | Where did she keep her records? | `logbook` | `cat` reads a file | (opens the case) |
+| 1.2 | Find her hidden folder. | `.ines` | `ls -a` shows dotfiles | |
+| 1.3 | What's the keyword? | `LANTERN` | `tail -n` reads the end | Keeper's records |
+| 1.4 | Find the real journal. | `/var/lib/mabel/.journal.txt` | `find -type f -name -mtime` | Keeper's journal |
+| 1.5 | Lines mentioning the weather station? | `3` | `grep -c` counts matches | Night logins |
+| 1.6 | What changed last night, and when? | `/var/lib/mabel/ferry/runs.log`, `03:05` | `find / -mtime -1 -type f 2>/dev/null`, `ls -l` (triage) | Changed last night |
+| 1.7 | Copy it to `~/journal.txt`, dates kept. | state check: exists, same content, same mtime | `cp -p` | Evidence preserved |
+
+**Setup notes (for when it's built):**
+- `/var/lib/mabel/ferry/runs.log`: its mtime set to **yesterday 03:05** by the VM's own clock, when the chapter
+  starts (`touch -d "yesterday 03:05"`), so `-mtime -1` always finds it.
+- A little realistic noise that also changed in the last day (a system log, a cache file, Elias's own new files),
+  so the player has to narrow down rather than read one line.
+- The journal's mtime: a few days old (Day 303), so 1.4's `-mtime -7` finds it and 1.6's `-mtime -1` does not.
+- 1.6 takes the answer as the path; the time is shown in the solved line and written onto the case.
 
 ---
 

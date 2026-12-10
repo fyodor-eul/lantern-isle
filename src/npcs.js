@@ -6,19 +6,24 @@
 //                  through: the served step INTO the gate (train gates along the back wall)
 //                  otherwise they walk off to leaveX
 //   room.queue:  one queue (same fields), shorthand
-//   room.npcs:   [{ type, x, view, face } | { type: "officer", x, patrol: [a, b], check: true }]
+//   room.npcs:   [{ type, x, view, face, z } | { type: "officer", x, patrol: [a, b], check: true }]
+//                  z: how far up the lane they stand, 0 (the front line) to 1 (as far back as the floor goes)
 //   room.walkers: n                                       commuters crossing between the doors
+//   room.locals: true                                     Saltgate: the town's own people (not office workers) walk,
+//                                                         queue and pass through
 //   thing.gate:  true                                     a barrier: tap your card (I) to pass
 //   room.luggage: true                                    travellers: most workers carry a bag (in hand while
 //                                                         walking, set down by their feet while standing)
 
-const TYPES = ["worker", "worker_woman", "worker_oldman", "worker_oldwoman", "officer"];
+const TOWNSFOLK = ["docker", "fisherman", "fishwife", "oldwoman_town", "sailor", "youth"];   // Saltgate
+const TYPES = ["worker", "worker_woman", "worker_oldman", "worker_oldwoman", "officer", ...TOWNSFOLK];
 const WORKERS = TYPES.slice(0, 4);
+const NO_UMBRELLA = new Set(["fisherman", "sailor", "youth"]);   // oilskins, a sailor's cap, a hood: they don't bother
 const VIEWS = { east: "east", se: "south-east", sw: "south-west", back: "north-east", backl: "north-west" };
 const FEET_SIDE = 77 / 96, FEET_34 = 75 / 96;       // feet rows in the 96 px frames (3/4 views sit a little into the floor)
 const SPEED = 28, SPACING = 17, TINT = 0xa8a8a8;
 const UMB_HAND = 34;                   // umbrella handle: px above the feet (96 px frames, heads ~62-70 px up)
-const UMB_LIFT = { officer: 4 };      // the officer's cap is taller
+const UMB_LIFT = { officer: 4, docker: 7, fishwife: 7, oldwoman_town: 7 };   // the townsfolk are taller: the canopy clears their heads
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const BAGS = ["suitcase", "holdall"];
 const HAND = [50, 47];                               // the near hand (in his pocket) in the 96 px side frames
@@ -36,6 +41,8 @@ export class People {
   // hide(n): leave this standing npc out this visit (e.g. someone who has already done their part)
   constructor(scene, room, FLOOR, { active = () => true, hide = () => false } = {}) {
     this.s = scene; this.room = room; this.FLOOR = FLOOR; this.active = active; this.hide = hide;
+    this.up = (room.lane || [6, 3])[0];                 // how deep the lane goes here (px); people stand / walk in it
+    this.pool = room.locals ? TOWNSFOLK : WORKERS;              // who walks by / queues here
     this.all = [];            // every person
     this.checked = new Set(); // officers who have already checked Elias this visit
     for (const t of TYPES) if (!scene.anims.exists(`npc_${t}_walk`))
@@ -58,13 +65,13 @@ export class People {
     for (const q of this.queues) {
       q.open = this.active(q);
       if (q.open) for (let i = 0; i < q.size; i++) {
-        const p = this.person(pick(WORKERS), this.slotX(q, i)); p.face = q.toward; q.members.push(p);
+        const p = this.person(pick(this.pool), this.slotX(q, i)); p.face = q.toward; q.members.push(p);
       }
     }
     // standing people and officers
     for (const n of room.npcs || []) {
       if (this.hide(n)) continue;
-      const p = this.person(n.type, n.x, n.view || "east");
+      const p = this.person(n.type, n.x, n.view || "east", (n.z || 0) * this.up);
       p.id = n.id;                                       // a named npc the story can move (byId)
       p.view = n.view || "east"; p.face = n.face ?? 1;
       p.spr.setFlipX(p.view === "east" && p.face < 0);
@@ -77,13 +84,15 @@ export class People {
     for (let i = 0; i < this.walkers; i++) this.commuter(30 + Math.random() * (room.width - 60));
   }
 
-  person(type, x, view = "east") {
-    const spr = this.s.add.sprite(Math.round(x), this.FLOOR + 1, `npc_${type}_${view}`)
+  // lift: px up the lane from the front line
+  person(type, x, view = "east", lift = 0) {
+    lift = Math.round(lift);
+    const spr = this.s.add.sprite(Math.round(x), this.FLOOR + 1 - lift, `npc_${type}_${view}`)
       .setOrigin(0.5, view === "east" ? FEET_SIDE : FEET_34).setDepth(2.6).setTint(TINT);
-    const shadow = this.s.add.ellipse(Math.round(x), this.FLOOR + 2, 28, 8, 0x000000, 0.45).setDepth(2);   // contact shadow at the feet
-    const p = { spr, shadow, type, x, face: 1, view };
-    if (this.room.umbrellas)                                     // rain: everyone under an open umbrella (handle at hand height)
-      p.umb = this.s.add.image(Math.round(x), this.FLOOR + 1 - UMB_HAND - (UMB_LIFT[type] || 0), "umbrella_open")
+    const shadow = this.s.add.ellipse(Math.round(x), this.FLOOR + 2 - lift, 28, 8, 0x000000, 0.45).setDepth(2);   // contact shadow at the feet
+    const p = { spr, shadow, type, x, face: 1, view, lift };
+    if (this.room.umbrellas && !NO_UMBRELLA.has(type))           // rain: everyone under an open umbrella (handle at hand height)
+      p.umb = this.s.add.image(Math.round(x), this.FLOOR + 1 - lift - UMB_HAND - (UMB_LIFT[type] || 0), "umbrella_open")
         .setOrigin(22 / 41, 1).setDepth(2.65).setTint(TINT);
     if (this.room.luggage && type !== "officer" && Math.random() < 0.65)
       p.bag = this.s.add.image(0, 0, pick(BAGS)).setTint(TINT);
@@ -134,7 +143,10 @@ export class People {
     const from = x ?? pick(ex);
     const others = ex.filter((e) => e !== from);
     const to = others.length ? pick(others) : (from < this.room.width / 2 ? this.room.width - 10 : 10);
-    const p = this.person(pick(WORKERS), from);
+    // anywhere up or down the lane (not through ticket gates: those have one line through them)
+    const gated = Object.values(this.room.things || {}).some((t) => t.gate);
+    const lane = this.room.lane || [6, 3];
+    const p = this.person(pick(this.pool), from, "east", gated ? 0 : -lane[1] + Math.random() * (lane[0] + lane[1]));
     p.commuter = true; p.spr.setAlpha(x === undefined ? 0 : 1);
     if (x === undefined) this.s.tweens.add({ targets: p.spr, alpha: 1, duration: 400 });
     this.leave(p, to);
@@ -246,7 +258,7 @@ export class People {
     if (npcs < q.size) {
       q.refill -= ms;
       if (q.refill <= 0) {
-        const p = this.person(pick(WORKERS), q.spawnX);
+        const p = this.person(pick(this.pool), q.spawnX);
         p.spr.setAlpha(0); this.s.tweens.add({ targets: p.spr, alpha: 1, duration: 400 });
         q.coming.push(p);
         q.refill = 1200 + Math.random() * 2000;
@@ -267,6 +279,10 @@ export class People {
       const sk = p.seek;
       if (!sk || p.gone || p.fading) continue;
       const side = p.x >= sk.target.x ? 1 : -1;                // she stops on whichever side she came from
+      if (sk.target === this.s.player) {                       // and comes to the same place in the lane as him
+        const want = Math.round(this.s.lift || 0), d = want - p.lift;
+        if (d) p.lift += Math.sign(d) * Math.min(Math.abs(d), 18 * dt);
+      }
       p.view = "east"; p.face = -side;                          // turned towards him when she stops
       if (this.walkTo(p, sk.target.x + side * sk.gap, dt, sk.speed) && Math.abs(p.x - sk.target.x) <= sk.gap + 4)
         if (sk.onReach() !== false) p.seek = null;
@@ -291,12 +307,31 @@ export class People {
       if (this.walkTo(p, target, dt, 16)) { p.dir = -p.dir; p.pause = 1800 + Math.random() * 1500; p.face = p.dir; this.walkTo(p, target, 0); }
     }
 
-    for (const p of this.all) if (!p.gone) p.spr.x = Math.round(p.x);
-    for (const p of this.all) if (p.shadow) { p.shadow.x = Math.round(p.x); p.shadow.setAlpha(0.45 * p.spr.alpha); }   // follow, and fade in/out with the sprite
+    for (const p of this.all) if (!p.gone) { p.spr.x = Math.round(p.x); p.spr.y = Math.round(this.FLOOR + 1 - p.lift); }
+    for (const p of this.all) if (p.shadow) { p.shadow.x = Math.round(p.x); p.shadow.y = Math.round(this.FLOOR + 2 - p.lift); p.shadow.setAlpha(0.45 * p.spr.alpha); }   // follow, and fade in/out with the sprite
     for (const p of this.all) if (p.umb) {                       // the umbrella goes where they go (a little forward, in the near hand)
-      p.umb.setPosition(p.spr.x + (p.spr.flipX ? -2 : 2), p.spr.y - UMB_HAND - (UMB_LIFT[p.type] || 0)).setAlpha(p.spr.alpha);
+      // side-on: a little forward, in the near hand; turned towards/away from us (3/4): straight over their head.
+      // Drawn just behind them, so the shaft disappears behind the body and comes out above the shoulder
+      const side = p.spr.texture.key.endsWith("_east") || p.spr.anims.isPlaying;
+      p.umb.setPosition(p.spr.x + (side ? (p.spr.flipX ? -2 : 2) : 0), p.spr.y - UMB_HAND - (UMB_LIFT[p.type] || 0)).setAlpha(p.spr.alpha);
     }
+    this.sortDepths();
     for (const p of this.all) if (p.bag) this.placeBag(p);
+  }
+
+  // who is drawn in front of whom: nearer the camera (feet lower on the screen) in front. Elias's own layers
+  // (his umbrella, bag, lantern...) sit around depth 3, between 2 and 4.3: people behind him go under 2,
+  // people in front of him over 4.3. Among themselves, by their feet.
+  sortDepths() {
+    const him = this.s.feetY ?? this.FLOOR + 1;
+    for (const p of this.all) {
+      if (p.gone) continue;
+      const feet = this.FLOOR + 1 - p.lift;
+      const d = (feet > him ? 4.5 : 1.8) + (feet - 100) * 0.001;
+      p.spr.setDepth(d);
+      p.shadow?.setDepth(d - 0.0004);
+      p.umb?.setDepth(d - 0.0002);
+    }
   }
 
   // walking or side-on: the bag hangs from the hand by his pocket; standing in a 3/4 view: it's on the floor by his feet
@@ -308,11 +343,11 @@ export class People {
     if (walking || s.texture.key.endsWith("_east")) {
       const dir = s.flipX ? -1 : 1;
       const bob = walking && (s.anims.currentFrame?.index ?? 0) % 2 ? 1 : 0;
-      b.setOrigin(0.5, 0).setDepth(s.depth + 0.01).setFlipX(s.flipX)
-        .setPosition(Math.round(s.x + (HAND[0] - 48) * dir), Math.round(this.FLOOR + 1 - (77 - HAND[1]) + bob));
+      b.setOrigin(0.5, 0).setDepth(s.depth + 0.0001).setFlipX(s.flipX)
+        .setPosition(Math.round(s.x + (HAND[0] - 48) * dir), Math.round(this.FLOOR + 1 - p.lift - (77 - HAND[1]) + bob));
     } else {
-      b.setOrigin(0.5, 1).setDepth(s.depth - 0.01).setFlipX(false)
-        .setPosition(Math.round(s.x + (p.type.includes("woman") ? -8 : 8)), this.FLOOR + 1);
+      b.setOrigin(0.5, 1).setDepth(s.depth - 0.0001).setFlipX(false)
+        .setPosition(Math.round(s.x + (p.type.includes("woman") ? -8 : 8)), this.FLOOR + 1 - p.lift);
     }
   }
 }

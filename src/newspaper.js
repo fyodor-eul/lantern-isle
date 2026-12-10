@@ -25,7 +25,7 @@ export const EDITIONS = {
         ],
         columns: [
           { title: "Relay Uptime: Another Record Week",
-            text: "The relay network ran without interruption for the two hundred and eleventh consecutive week. Technicians of the Relay Halls were thanked by name in the Ministry bulletin. Retrieval units report they have “never been busier.”" },
+            text: "The relay network ran without interruption for the two hundred and eleventh consecutive week. Linemen of the Relay Halls were thanked by name in the Ministry bulletin. Retrieval units report they have “never been busier.”" },
           { title: "Rations Unchanged, and Welcome",
             text: "The morning ration remains one cup of coffee and one portion of bread per citizen. The Ministry reminds citizens that a ration unused is a ration returned to the city." },
           { title: "Weather",
@@ -39,7 +39,7 @@ export const EDITIONS = {
         deck: "Nothing to Worry About, Says Relay Office",
         lead: [
           "Several coastal departments have reported minor irregularities on their relay lines in recent weeks, chiefly during the small hours. The Relay Office describes the matter as routine.",
-          "Department 7-L (Lantern Isle) filed an anomaly report earlier this month. A technician has been dispatched from the city. “We expect the matter to be closed quickly,” said an official.",
+          "Department 7-L (Lantern Isle) filed an anomaly report earlier this month. A lineman has been dispatched from the city. “We expect the matter to be closed quickly,” said an official.",
         ],
         columns: [
           { title: "Saltgate Ferry",
@@ -58,8 +58,27 @@ export const EDITIONS = {
   },
 };
 
-let open = null;
-export const paperOpen = () => open !== null;
+// Everything he reads or fills in (the paper, Ines's notebook, the note, the inn's register card) opens as a tab in
+// the side panel, beside the game, not over it. One at a time. setPaperHost(fn) is how the side panel shows it.
+// Switching to another tab leaves it open (half-filled, on the page he was on): it stays as a tab to come back to.
+// Only while its tab is showing does it take the keys and pause the game.
+let open = null, host = null;
+export const paperOpen = () => open !== null && open.active;
+export const paperTab = () => open && { id: "paper", label: open.label, el: open.el, close: open.close, setActive };
+export function setPaperHost(fn) { host = fn; }
+function setActive(on) {
+  if (!open || open.active === on) return;
+  open.active = on;
+  if (on) open.onShow?.(); else document.activeElement?.blur?.();   // his pen off the card: keys go back to the game
+}
+// already open in its tab (he switched away): just bring it back
+function reopen(label) { if (open?.label !== label) return false; if (host) host(open); setActive(true); return true; }
+const live = (el) => !!open && open.el === el && open.active;
+function mount(o) {
+  if (open) open.close();                            // something else was left open in its tab: fold it away first
+  open = { ...o, active: true };
+  if (host) host(open); else document.body.appendChild(o.el);
+}
 
 // --- age: paper grain, blotchy yellowing, foxing, torn edges, rough ink ---------------------------
 const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
@@ -138,12 +157,11 @@ function pageHTML(ed, pg, i) {
 }
 
 export function openNewspaper(id = "journey", done) {
-  if (open) return;
+  if (reopen("Newspaper")) return;
   const ed = EDITIONS[id];
   const el = document.createElement("div");
   el.id = "newspaper";
   el.innerHTML = `<div class="np-wrap"><div class="np-sheet"><div class="np-ink"></div></div></div>`;
-  document.body.appendChild(el);
   ensureInkFilter();
   const wrap = el.querySelector(".np-wrap"), sheet = el.querySelector(".np-sheet"), ink = el.querySelector(".np-ink");
   const rnd = seeded();
@@ -159,6 +177,7 @@ export function openNewspaper(id = "journey", done) {
   let i = 0;
   const show = () => { ink.innerHTML = pageHTML(ed, ed.pages[i], i); wrap.classList.remove("turn"); void wrap.offsetWidth; wrap.classList.add("turn"); };
   const key = (e) => {
+    if (!live(el)) return;
     e.stopPropagation();
     if (e.key === "ArrowRight" || e.key === "d" || e.key === "l" || e.key === "Enter") { e.preventDefault(); if (i < ed.pages.length - 1) { i++; show(); } else close(); }
     else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "h") { e.preventDefault(); if (i > 0) { i--; show(); } }
@@ -166,12 +185,15 @@ export function openNewspaper(id = "journey", done) {
   };
   const close = () => {
     window.removeEventListener("keydown", key, true);
-    el.classList.add("out");
-    setTimeout(() => el.remove(), 250);
-    open = null; done?.();
+    el.remove(); open = null; done?.();
   };
+  el.addEventListener("pointerdown", (e) => {          // tap the footer to turn the page
+    const f = e.target.closest(".np-foot > span"); if (!f) return;
+    const k = [...f.parentNode.children].indexOf(f);
+    if (k === 0 && i > 0) { i--; show(); } else if (k === 2) { if (i < ed.pages.length - 1) { i++; show(); } else close(); }
+  });
   window.addEventListener("keydown", key, true);
-  open = { el };
+  mount({ el, label: "Newspaper", close });
   show();
 }
 
@@ -188,10 +210,9 @@ const NOTEBOOK = [
     "The small key: I never found the door." ],
 ];
 export function openNotebook(done) {
-  if (open) return;
+  if (reopen("Notebook")) return;
   const el = document.createElement("div");
   el.id = "notebook";
-  document.body.appendChild(el);
   let i = 0;
   const show = () => {
     const last = i === NOTEBOOK.length - 1;
@@ -200,13 +221,101 @@ export function openNotebook(done) {
       <div class="nb-foot"><span>${i > 0 ? "← back" : ""}</span><span>${i + 1} / ${NOTEBOOK.length}</span><span>${last ? "Esc: close it" : "next →"}</span></div></div>`;
   };
   const key = (e) => {
+    if (!live(el)) return;
     e.stopPropagation();
     if (e.key === "ArrowRight" || e.key === "Enter" || e.key === "d" || e.key === "l") { e.preventDefault(); if (i < NOTEBOOK.length - 1) { i++; show(); } else close(); }
     else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "h") { e.preventDefault(); if (i > 0) { i--; show(); } }
     else if (e.key === "Escape" || e.key === "f" || e.key === "F") { e.preventDefault(); close(); }
   };
   const close = () => { window.removeEventListener("keydown", key, true); el.remove(); open = null; done?.(); };
+  el.addEventListener("pointerdown", (e) => {
+    const f = e.target.closest(".nb-foot > span"); if (!f) return;
+    const k = [...f.parentNode.children].indexOf(f);
+    if (k === 0 && i > 0) { i--; show(); } else if (k === 2) { if (i < NOTEBOOK.length - 1) { i++; show(); } else close(); }
+  });
   window.addEventListener("keydown", key, true);
-  open = { el };
+  mount({ el, label: "Notebook", close });
   show();
+}
+
+// --- The Low Tide's guest register: a card he fills in by hand, one line at a time ----------------------
+// Printed in typewriter, written in his hand. Each line is checked when he presses Enter; a wrong one gets a
+// note in the innkeeper's red pencil. Then he signs (Enter) and it's stamped. done(values) or done(null) (Esc).
+const REGISTER = [
+  { key: "name", label: "Name in full", ok: (v) => /elias/i.test(v), hint: "That's not the name on your card." },
+  { key: "from", label: "Arriving from", ok: (v) => v.trim().length >= 2, hint: "Where from. They like to know." },
+  { key: "purpose", label: "Purpose of visit", ok: (v) => v.trim().length >= 3, hint: "Everyone has a purpose. Write one down." },
+  { key: "ref", label: "Dept. reference", ok: (v) => /7\s*-?\s*l/i.test(v), hint: "Your department reference. It's on your work order." },
+  { key: "nights", label: "Nights", ok: (v) => /^\s*(1|one)\s*$/i.test(v), hint: "One night. That's what's booked." },
+];
+export function openRegister(done) {
+  if (reopen("Register")) return;
+  const el = document.createElement("div");
+  el.id = "register";
+  el.innerHTML = `<div class="rg-card"></div>`;
+  const card = el.querySelector(".rg-card");
+  const vals = {};
+  let i = 0, note = "", signed = false;
+  const render = () => {
+    const rows = REGISTER.map((f, k) => {
+      const line = k < i ? `<span class="rg-hand">${esc(vals[f.key])}</span>`
+        : k === i ? `<input class="rg-in rg-hand" spellcheck="false" autocomplete="off" autocapitalize="off">` : "";
+      return `<div class="rg-row${k === i ? " now" : ""}"><span class="rg-label">${esc(f.label)}</span><span class="rg-line">${line}</span></div>` +
+        (k === i && note ? `<div class="rg-note">${esc(note)}</div>` : "");
+    }).join("");
+    const sign = i < REGISTER.length ? "" : signed ? `<span class="rg-hand rg-sig">Elias</span>` : `<span class="rg-wait">Enter: sign</span>`;
+    card.innerHTML = `
+      <div class="rg-top"><span>THE LOW TIDE · SALTGATE</span><span>No. 0417</span></div>
+      <div class="rg-title">Guest Register</div>
+      <div class="rg-sub">All guests to register on arrival. Copies forwarded as required.</div>
+      ${rows}
+      <div class="rg-row rg-signrow"><span class="rg-label">Signature</span><span class="rg-line">${sign}</span></div>
+      ${signed ? `<div class="rg-stamp">LOGGED</div>` : ""}
+      <div class="rg-foot">${signed ? "" : i < REGISTER.length ? "Write on the line, Enter for the next. Esc: put the pen down." : "Esc: put the pen down."}</div>`;
+    const input = card.querySelector(".rg-in");
+    if (input) { input.focus(); input.addEventListener("input", () => input.classList.remove("bad")); }
+  };
+  const key = (e) => {
+    if (!live(el)) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return close(null); }
+    if (e.key !== "Enter") return;                     // everything else is just writing
+    e.preventDefault(); e.stopPropagation();
+    if (signed) return;
+    if (i >= REGISTER.length) {                        // sign it, stamp it, hand it back
+      signed = true; render();
+      setTimeout(() => close({ ...vals }), 1100);
+      return;
+    }
+    const f = REGISTER[i], input = card.querySelector(".rg-in"), v = input?.value || "";
+    if (!v.trim() || !f.ok(v)) { note = f.hint; render(); const n = card.querySelector(".rg-in"); n.value = v; n.classList.add("bad"); return; }
+    vals[f.key] = v.trim(); note = ""; i++; render();
+  };
+  // the pen stays on the card: a click anywhere else (the game, the tabs) gives the line back its cursor
+  const refocus = () => setTimeout(() => { if (live(el)) card.querySelector(".rg-in")?.focus(); }, 0);
+  const close = (result) => {
+    window.removeEventListener("keydown", key, true);
+    window.removeEventListener("pointerup", refocus, true);
+    el.remove(); open = null; done?.(result);
+  };
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("pointerup", refocus, true);
+  mount({ el, label: "Register", close: () => close(null), onShow: refocus });
+  render();
+}
+
+// --- a scrap of paper: the note the woman in the rain hands him. Pencil, no name. --------------------------
+export function openNote(lines, aside = "", done) {
+  if (reopen("Note")) return;
+  const el = document.createElement("div");
+  el.id = "papernote";
+  el.innerHTML = `<div class="pn-scrap">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>${aside ? `<div class="pn-aside">${esc(aside)}</div>` : ""}<div class="pn-foot">Esc: fold it away</div>`;
+  const key = (e) => {
+    if (!live(el)) return;
+    e.stopPropagation();
+    if (["Escape", "Enter", "f", "F"].includes(e.key)) { e.preventDefault(); close(); }
+  };
+  const close = () => { window.removeEventListener("keydown", key, true); el.remove(); open = null; done?.(); };
+  el.querySelector(".pn-foot").addEventListener("pointerdown", close);
+  window.addEventListener("keydown", key, true);
+  mount({ el, label: "Note", close });
 }

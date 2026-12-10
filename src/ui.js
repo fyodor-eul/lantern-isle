@@ -10,6 +10,7 @@ export function createUI(term) {
 
   let mode = null;      // null | "terminal" | "dialog"
   let current = {};     // handlers for the open dialog
+  const api = {};       // api.onSpeak(name | null): who is talking now (the game marks them in the scene)
 
   // --- terminal panel ---
   function openTerminal() {
@@ -26,6 +27,7 @@ export function createUI(term) {
     mode = "dialog";
     current = { onSubmit, onHint };
     who.textContent = name;
+    api.onSpeak?.(name || null);
     const face = faceFor(name);
     $("dialog-face").style.display = face ? "" : "none";
     if (face) $("dialog-face").src = face;
@@ -157,6 +159,7 @@ export function createUI(term) {
   function close() {
     panel.classList.add("hidden");
     dialog.classList.add("hidden");
+    api.onSpeak?.(null);
     note.classList.add("note-hidden");
     document.activeElement?.blur();
     mode = null;
@@ -169,5 +172,5 @@ export function createUI(term) {
     else if (e.key === "Enter" && document.activeElement !== nInput) { e.preventDefault(); noteSubmit(); }
   });
 
-  return { openTerminal, openDialog, story, setStatus, openNote, noteText, noteResult, close, isOpen: () => mode !== null };
+  return Object.assign(api, { openTerminal, openDialog, story, setStatus, openNote, noteText, noteResult, close, isOpen: () => mode !== null });
 }

@@ -261,7 +261,7 @@ export const RELAY = {
   PARTS, DRILL, TOTAL: DRILL_TOTAL, FILES, SETUP, PART_DONE,
   askOf, hintOf, questions,
   title: "Relay Floor — Shift Log", sub: "Relay Hall 7 · start-of-shift checks", code: "RH-7 · SHIFT LOG",
-  meta: [["Technician", "Elias"], ["Hall", "7"], ["Desk", "41"]],
+  meta: [["Lineman", "Elias"], ["Hall", "7"], ["Desk", "41"]],
 };
 export const MANIFEST_SHIFT = {
   key: "manifest", flag: "w2", startFlag: "w2_start",
@@ -270,5 +270,5 @@ export const MANIFEST_SHIFT = {
   askOf: (d) => d.ask, hintOf: (d) => d.hint,
   questions: () => MANIFEST.map((d) => d.ask.replace(/`/g, "")).join("\n"),
   title: "Manifest Desk — Shift Log", sub: "Relay Hall 7 · the day's lists", code: "RH-7 · MANIFEST",
-  meta: [["Technician", "Elias"], ["Hall", "7"], ["Desk", "41"]],
+  meta: [["Lineman", "Elias"], ["Hall", "7"], ["Desk", "41"]],
 };

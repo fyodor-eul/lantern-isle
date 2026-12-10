@@ -3,6 +3,8 @@ import { CITY_ROOMS, drawPlaceholder } from "./rooms.js";
 import { preloadNPCs, People } from "./npcs.js";
 import { city, panelOpen, ITEMS, SLOTS } from "./city.js";
 import { sfx } from "./audio.js";
+import { HEADS } from "./heads.js";
+import { addAtmosphere, addPuddles } from "./fx.js";
 
 // Side-view lighthouse room: dark, lit by the keeper's lantern, Mabel's screen and the moon.
 const VIEW_H = 180;
@@ -23,10 +25,21 @@ const ROOM_W = 760;            // the lighthouse is wider than the screen: the c
 // Layout, left to right: the console room (desk + Mabel) | stone partition with a door | the main room
 const DOOR_X = 346;            // centre of the doorway in the partition
 const FLOOR = 156;             // y of the floor line (where his feet are)
+// The lane: he can also walk up the screen (into the room, away from us) and down it (towards us).
+// room.lane: [up, down] in px from the floor line, set to each room's painted floor. Nothing changes but where he
+// stands and who is drawn in front of whom; using things and exits still go by left/right only.
+const LANE = [6, 3], LANE_SPEED = 22;
 // Where his feet touch the floor in each 84x84 frame. The still poses are drawn at a
 // three-quarter angle, so their feet aren't level: we put the higher foot on the floor
 // line, and the nearer foot sits a little into the floor, which reads as depth.
 const FEET = { stand: 71 / 84, back: 71 / 84, walk: 73 / 84, jump: 73 / 84 };
+// his sheets in the coveralls (key, file in sprites/ovr/, spritesheet?)
+const OVR_SHEETS = [["walk", "keeper_walk", 1], ["jump", "keeper_jump", 1], ["stand", "keeper_south-east"], ["stand_city", "keeper_south-east_pockets"],
+  ["stand_hold", "keeper_south-east_hold"], ["cig_light", "keeper_light", 1], ["cig_stub", "keeper_stub", 1], ["cig_light_umb", "keeper_light_umb", 1],
+  ["cig_stub_umb", "keeper_stub_umb", 1], ["walk_hold", "keeper_walk_hold", 1], ["walk_city", "keeper_walk_pockets", 1],
+  ["stand_city_umb", "keeper_south-east_pockets_umb"], ["stand_hold_umb", "keeper_south-east_hold_umb"], ["stand_umb", "keeper_south-east_umb"],
+  ["walk_city_umb", "keeper_walk_pockets_umb", 1], ["walk_hold_umb", "keeper_walk_hold_umb", 1], ["walk_umb", "keeper_walk_umb", 1],
+  ["back", "keeper_north-east"]];
 // Where his lantern hand is (x, y of the bottom of the hand) inside each 84x84 frame,
 // measured from the sprites. The lantern hangs from this point, so it moves with his hand.
 const HANDS = {
@@ -116,11 +129,18 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.load.spritesheet("walk_hold_umb", "/sprites/keeper_walk_hold_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.spritesheet("walk_umb", "/sprites/keeper_walk_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.image("back", "/sprites/keeper_north-east.png");
+      // the same sheets in the relay-floor coveralls (sprites/ovr/): <key>__ovr, used while he wears them (dress())
+      for (const [k, f, sheet] of OVR_SHEETS) {
+        if (this.textures.exists(`${k}__ovr`)) continue;
+        if (sheet) this.load.spritesheet(`${k}__ovr`, `/sprites/ovr/${f}.png`, { frameWidth: 84, frameHeight: 84 });
+        else this.load.image(`${k}__ovr`, `/sprites/ovr/${f}.png`);
+      }
       this.load.image("lantern", "/sprites/lantern.png");
       preloadNPCs(this);
       for (const id of Object.keys(ITEMS)) this.load.image(`icon_${id}`, `/items/${id}.png`);   // hotbar icons
       for (const id of HELD_ITEMS) this.load.image(`held_${id}`, `/items/held_${id}.png`);       // in his hand
       this.load.image("umbrella_open", "/items/umbrella_open.png");
+      for (const v of ["side", "34", "back"]) this.load.image(`cap_${v}`, `/items/cap_${v}.png`);   // the sailor's cap, worn
       this.load.image("umbrella_front", "/items/umbrella_front.png");
       this.load.image("suitcase", "/items/suitcase.png");               // his one bag, while he's travelling   // held up by his far hand, in front of him
       this.load.image("fig_ines", "/sprites/cast/ines/west.png");          // drawn as a silhouette
@@ -139,6 +159,10 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.fitView();
       this.input.keyboard.disableGlobalCapture();
       if (!this.textures.exists("glow")) this.makeGlowTexture();
+      if (!this.textures.exists("speakmark")) {                        // a small down-pointing mark: who's talking
+        const t = this.textures.createCanvas("speakmark", 5, 3), c = t.getContext();
+        c.fillStyle = "#d9c08a"; c.fillRect(0, 0, 5, 1); c.fillRect(1, 1, 3, 1); c.fillRect(2, 2, 1, 1); t.refresh();
+      }
       this.isLighthouse = this.roomKey === "lighthouse";
 
       if (this.isLighthouse) {
@@ -158,6 +182,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       } else {
         this.bgImg = this.room.bg ? this.add.image(0, 0, `room_${this.room.bg === true ? this.roomKey : this.room.bg}`).setOrigin(0, 0).setDepth(0) : null;
         if (!this.room.bg) drawPlaceholder(this, this.room, FLOOR, VIEW_H);
+        addAtmosphere(this, this.room);                  // mist, fire, lamp flicker (room.fx)
         this.things = { ...(this.room.things || {}) };
       }
       // doors to other rooms are things too, marked with exit
@@ -182,8 +207,12 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         key: "jump", frameRate: 14, repeat: 0,
         frames: this.anims.generateFrameNumbers("jump", { start: 0, end: 7 }),
       });
-      this.standKey = this.room.lantern ? "stand" : "stand_city";   // hands in his pockets unless he's holding the lantern
-      this.walkKey = this.room.lantern ? "walk" : "walk_city";
+      for (const k of ["walk", "walk_city", "walk_hold", "walk_city_umb", "walk_hold_umb", "walk_umb", "jump"])   // in the coveralls
+        if (!this.anims.exists(`${k}__ovr`) && this.textures.exists(`${k}__ovr`))
+          this.anims.create({ key: `${k}__ovr`, frameRate: k === "jump" ? 14 : 8, repeat: k === "jump" ? 0 : -1,
+            frames: this.anims.generateFrameNumbers(`${k}__ovr`, { start: 0, end: k === "jump" ? 7 : 5 }) });
+      this.standKey = this.dress(this.room.lantern ? "stand" : "stand_city");   // hands in his pockets unless he's holding the lantern
+      this.walkKey = this.dress(this.room.lantern ? "walk" : "walk_city");
       this.player = this.add.sprite(this.spawnX, FLOOR + 1, this.standKey).setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
       this.facing = this.spawnFacing;
       this.player.setFlipX(this.facing < 0);
@@ -200,12 +229,15 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (this.room.journey) this.makeJourneyHud();
       onEnter?.(this.roomKey, this);                       // every way into a room (door, scripted move, reload)
       this.makeWeather();
-      // people drawn by hand (Ines in the alley): a pure black shape, she can step out of the dark and fade back into it
+      // people drawn by hand (Ines in the alley): a dark shape, she can step out of the dark and fade back into it
       this.figures = {};
       for (const f of this.room.figures || []) {
         const img = this.add.image(f.x, FLOOR + 1, f.tex).setOrigin(0.5, 77 / 96).setDepth(2.7).setFlipX(f.face > 0);
-        if (f.silhouette) img.setTint(0x000000);            // multiply by black: every pixel goes black, the outline stays
-        if (f.hidden) img.setAlpha(0);
+        // a silhouette: one flat colour, but a soft dark blue-grey instead of black, and a little see-through, so the
+        // wet wall and the lit window show faintly through her: a shadow in the rain, not a hole cut in the picture
+        img.full = f.silhouette ? 0.82 : 1;
+        if (f.silhouette) img.setTint(0x1c2128).setTintMode(Phaser.TintModes.FILL);
+        img.setAlpha(f.hidden ? 0 : img.full);
         this.figures[f.id] = img;
       }
       this.fired = new Set();                              // triggers already fired this visit
@@ -230,6 +262,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.cigAct = null; this.cigT = 0; this.stompY = 0;   // cigAct: "light" | "stub" while one plays (he stands still)
       // the umbrella in his other hand (when it's up and this hand holds something else): behind his body
       this.umbImg = this.add.image(0, 0, "umbrella_front").setVisible(false).setDepth(2.5);
+      this.capImg = this.add.image(0, 0, "cap_side").setVisible(false).setDepth(3.05);   // on his head, over his hair
       this.caseImg = this.add.image(0, 0, "suitcase").setOrigin(0.5, 0).setVisible(false).setDepth(2.9).setTint(0xb0b0b0);
       // the torch beam: a cone of cold light, drawn over the dark (additive)
       this.beam = this.add.graphics().setDepth(6.5).setBlendMode(Phaser.BlendModes.ADD);
@@ -274,15 +307,18 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       cam.fadeIn(300, 0, 0, 0);
 
       // Controls (false: don't block these keys in the terminal / text boxes)
-      this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D,H,L,SHIFT", false);
+      this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,A,D,H,L,UP,DOWN,W,S,K,J,SHIFT", false);   // arrows, WASD, vim hjkl
+      this.lane = this.room.lane || LANE;
+      this.lift = 0;                                     // px up from the floor line (negative: nearer us)
       this.jumping = false;
       this.input.keyboard.on("keydown-SPACE", (event) => {
         if (busy() || this.jumping) return;
         event.preventDefault();
         this.jumping = true;
-        this.player.play("jump").setOrigin(0.5, FEET.jump);
+        const jk = this.dress("jump");
+        this.player.play(jk).setOrigin(0.5, FEET.jump);
         this.player.anims.timeScale = 1;
-        this.player.once("animationcomplete-jump", () => { this.jumping = false; });
+        this.player.once(`animationcomplete-${jk}`, () => { this.jumping = false; });
       });
       // 1-9 and F are handled by one window listener (see hotbarKeys below), so each press counts once.
       // wheel: next / previous slot
@@ -418,7 +454,9 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       const dark = r.dim ?? (r.night ? 0.26 : 0);
       this.nightRect = dark ? this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x05070a, dark).setOrigin(0, 0).setScrollFactor(0).setDepth(6) : null;
       this.refreshArt();
+      this.puddles = null;
       if (!r.rain) return;
+      this.puddles = addPuddles(this, { floor: FLOOR, bottom: VIEW_H });   // drops landing, rings where people step
       for (let i = 0; i < 90; i++) {
         const d = this.add.rectangle(Math.random() * VIEW_W, Math.random() * VIEW_H, 1, 4 + Math.random() * 3, 0xa8b8c6,
           0.18 + Math.random() * 0.22).setOrigin(0, 0).setScrollFactor(0).setDepth(7).setAngle(12);
@@ -426,10 +464,17 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.rain.push(d);
       }
     }
+    FLOOR_Y(p) { return Math.round(FLOOR + 1 - (p.lift || 0)); }
     updateWeather(dt) {
       for (const d of this.rain) {
         d.y += d.v * dt; d.x -= d.v * 0.2 * dt;
         if (d.y > VIEW_H) { d.y = -8; d.x = Math.random() * (VIEW_W + 30); }
+      }
+      if (this.puddles) {
+        const walkers = [{ id: "elias", x: this.player.x, y: this.feetY ?? FLOOR + 1 }];
+        for (const p of this.people?.all || []) if (p.spr?.visible !== false && p.spr?.alpha > 0.3)
+          walkers.push({ id: p, x: p.x, y: this.FLOOR_Y(p) });
+        this.puddles.update(dt, walkers);
       }
       // out in the rain without the umbrella up: he gets wet
       if (this.room.rain && !(city.umbrellaOpen && city.has("umbrella"))) city.wet += dt;
@@ -438,7 +483,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     showFigure(id, done) {
       const f = this.figures[id]; if (!f) return done?.();
       const dir = f.flipX ? 1 : -1;
-      this.tweens.add({ targets: f, alpha: 1, x: f.x + 6 * dir, duration: 900, onComplete: () => done?.() });
+      this.tweens.add({ targets: f, alpha: f.full ?? 1, x: f.x + 6 * dir, duration: 900, onComplete: () => done?.() });
     }
     hideFigure(id, done) {
       const f = this.figures[id]; if (!f) return done?.();
@@ -597,7 +642,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.leaving = true;
       this.people.served(name);
       const p = this.player;
-      p.anims.stop(); p.setTexture("back").setFlipX(false).setOrigin(0.5, FEET.stand);
+      p.anims.stop(); p.setTexture(this.dress("back")).setFlipX(false).setOrigin(0.5, FEET.stand);
       this.tweens.add({ targets: p, y: p.y - 5, alpha: 0, duration: 700, onComplete: () => {
         this.leaving = false; this.goTo({ to: "express", at: ROOMS.express.spawn });
       } });
@@ -730,6 +775,55 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       const f = t < 0.45 ? 0 : t < 0.62 ? 1 : t < 0.78 ? 2 : t < 1.26 ? 3 + (Math.floor((t - 0.78) / 0.08) % 2) : 5;
       return ["cig_stub" + umb, f];
     }
+    // what he's wearing: the coveralls (Body slot) swap every sheet for its navy version, if there is one
+    dress(key) {
+      return city.worn?.body === "coveralls" && this.textures.exists(`${key}__ovr`) ? `${key}__ovr` : key;
+    }
+    // who is talking (the dialogue is in the panel under the picture): a small mark over their head that bobs.
+    // name: the speaker's name as the dialogue shows it, or null. Elias, a hand-drawn figure (Ines), a person in the
+    // room (by id, by type, or standing at a thing with that label), or a thing; nobody we can find: no mark.
+    markSpeaker(name) {
+      this.speaker = name ? String(name).toLowerCase() : null;
+      if (!this.speakMark) this.speakMark = this.add.image(0, 0, "speakmark").setOrigin(0.5, 1).setDepth(10).setVisible(false);
+    }
+    speakerAt() {
+      const n = this.speaker;
+      if (!n) return null;
+      if (n === "elias") return { x: this.player.x, y: (this.feetY ?? FLOOR + 1) - 70 };
+      const fig = this.figures?.[n];
+      if (fig && fig.alpha > 0.2) return { x: fig.x, y: fig.y - fig.displayHeight * fig.originY - 2 };   // the top of her frame
+      const key = n.replace(/\s+/g, "");
+      const thing = Object.entries(this.things || {}).find(([k, t]) => !t.exit && (k.toLowerCase() === key || (t.label || "").toLowerCase() === n));
+      const ppl = (this.people?.all || []).filter((p) => !p.gone && p.spr.visible && p.spr.alpha > 0.2);
+      const head = (p) => ({ x: p.spr.x, y: p.spr.y - 70 });
+      let p = ppl.find((q) => q.id && q.id.toLowerCase() === key);
+      if (!p && thing) p = ppl.filter((q) => Math.abs(q.x - thing[1].x) < 16).sort((a, b) => Math.abs(a.x - thing[1].x) - Math.abs(b.x - thing[1].x))[0];
+      if (!p) p = ppl.filter((q) => q.type === key || q.type.startsWith(key)).sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
+      if (p) return head(p);
+      if (thing) return { x: thing[1].x, y: FLOOR - 72 };
+      return null;
+    }
+    placeSpeaker(time) {
+      if (!this.speakMark) return;
+      const at = this.speakerAt();
+      this.speakMark.setVisible(!!at);
+      if (at) this.speakMark.setPosition(Math.round(at.x), Math.round(at.y + Math.sin(time / 220) * 1.2));
+    }
+    // the keeper's cap, when he has it on: sat on the top of his head in whatever frame he's in (heads.js),
+    // side-on when walking, 3/4 standing, from behind at a desk
+    placeCap(p) {
+      const on = city.worn?.head === "cap" && city.has("cap");
+      this.capImg.setVisible(on && p.visible);
+      if (!on) return;
+      const base = p.texture.key.replace(/__ovr$/, "").replace(/_umb$/, ""), head = HEADS[base];
+      if (!head) { this.capImg.setVisible(false); return; }
+      const f = head[Math.min(head.length - 1, typeof p.frame.name === "number" ? p.frame.name : 0)] || head[0];
+      const view = /^(walk|jump)/.test(base) ? "side" : base === "back" ? "back" : "34";
+      const dir = p.flipX ? -1 : 1, w = { side: 13, 34: 14, back: 14 }[view], cx = { side: 6.5, 34: 7, back: 7 }[view];   // crown centre (side: a touch back, over his hair)
+      this.capImg.setTexture(`cap_${view}`).setFlipX(dir < 0).setOrigin((dir > 0 ? cx : w - cx) / w, 1)
+        .setPosition(Math.round(p.x + (f[0] - SPRITE_CX) * dir), Math.round(p.y + f[1] + (view === "side" ? 5 : 6) - p.originY * 84))
+        .setAlpha(p.alpha);
+    }
     // drop it and grind it out: the butt falls in front of his feet, a dip as he leans on it, sparks, a last wisp;
     // the dead butt lies on the floor a while. from: "mouth" | "hand" (where it fell from)
     stubCig(from = "hand") {
@@ -737,7 +831,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (!start || this.cigAct === "stub") return;
       this.cigAct = "stub"; this.cigT = STUB_T;
       // it lands under his front shoe, and that foot comes straight down on it; drawn behind him, so the shoe covers it
-      const dir = this.facing, fx = Math.round(this.player.x + 7 * dir), fy = FLOOR;
+      const dir = this.facing, fx = Math.round(this.player.x + 7 * dir), fy = Math.round(FLOOR - this.lift);
       const butt = this.add.rectangle(start[0], start[1], 3, 1, 0xd8d4cc).setDepth(2.95);
       const ember = this.add.rectangle(start[0] + 2 * dir, start[1], 1, 1, 0xff7a2a).setDepth(2.96);
       this.tweens.add({ targets: butt, x: fx, y: fy, duration: 280, ease: "Quad.easeIn" });
@@ -879,9 +973,9 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     faceThing(name) {
       const p = this.player, t = this.things[name];
       const left = t && t.x < p.x - 2;
-      if (p.texture.key !== "back" || p.anims.isPlaying || p.flipX !== left) {
+      if (p.texture.key !== this.dress("back") || p.anims.isPlaying || p.flipX !== left) {
         p.anims.stop();
-        p.setTexture("back").setFlipX(left).setOrigin(0.5, FEET.back);
+        p.setTexture(this.dress("back")).setFlipX(left).setOrigin(0.5, FEET.back);
       }
     }
 
@@ -966,6 +1060,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         }
         let held = city.held();
         if (held === "cigarettes" && city.cig === "mouth") held = null;       // it's in his mouth: hands back in his pockets
+        if (held === "cap") held = null;                   // worn, or folded in his coat: nothing in his hands
         this.carrying = !!this.room.journey && !this.room.noBag && !(city.chapter === "saltgate" && city.flags.room && !city.flags.slept);
         const down = held && (ARM_DOWN.has(held) || held === "lantern") && !(held === "umbrella" && city.umbrellaOpen);
         const bagHand = !held && this.carrying;            // nothing else in his hand: the bag hangs from it
@@ -980,6 +1075,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
           this.toast("Two hands, three things. He folds the umbrella.");
         }
         if (this.umbFar) { this.standKey += "_umb"; this.walkKey += "_umb"; }
+        this.standKey = this.dress(this.standKey); this.walkKey = this.dress(this.walkKey);   // in the coveralls?
       }
       let moving = 0, hurry = false;
       if (busy()) {
@@ -996,6 +1092,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.using = null;
         const k = this.keys;
         moving = (k.RIGHT.isDown || k.D.isDown || k.L.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown || k.H.isDown ? 1 : 0);   // arrows, A/D, or vim h/l
+        let deep = (k.UP.isDown || k.W.isDown || k.K.isDown ? 1 : 0) - (k.DOWN.isDown || k.S.isDown || k.J.isDown ? 1 : 0);   // up/down the lane
         hurry = k.SHIFT.isDown;                           // hold Shift to run (a faster walk)
         let stopAt = null;
         const pp = this.people;
@@ -1006,10 +1103,16 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
           else {
             moving = Math.abs(q.x - p.x) > 0.5 ? Math.sign(q.x - p.x) : 0;
             hurry = false; stopAt = q.x;
+            deep = Math.abs(this.lift) > 0.5 ? -Math.sign(this.lift) : 0;   // in a line: he steps into it
             if (!moving) this.facing = q.toward;
           }
         }
-        if (this.cigAct) moving = 0;                      // lighting up / stubbing one out: he stands still for it
+        if (this.cigAct) moving = deep = 0;               // lighting up / stubbing one out: he stands still for it
+        if (this.jumping) deep = 0;
+        if (deep) {
+          const nl = Phaser.Math.Clamp(this.lift + deep * LANE_SPEED * (hurry ? 1.6 : 1) * dt, -this.lane[1], this.lane[0]);
+          if (nl === this.lift) deep = 0; else this.lift = nl;           // at the edge of the floor: he stops there
+        }
         if (moving) {
           this.facing = moving;
           const oldX = p.x;
@@ -1019,7 +1122,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
           p.x = Phaser.Math.Clamp(nx, 16, this.roomW - (this.isLighthouse ? 70 : 16));
           p.setFlipX(moving < 0);
           this.lastMove = moving;
-        } else pp?.maybeJoin(p.x, this.lastMove);         // walked up to the line and stopped: he's in it
+        } else if (!deep) pp?.maybeJoin(p.x, this.lastMove);   // walked up to the line and stopped: he's in it
 
         // an officer steps in: "Card."
         const off = pp && !this.jumping && pp.checker(p.x);
@@ -1033,17 +1136,18 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         }
         if (this.jumping) {
           // the jump animation plays out; he can still drift left/right
-        } else if (moving) {
+        } else if (moving || deep) {                      // (up/down the lane: his side-on walk, for now)
           if (p.anims.currentAnim?.key !== this.walkKey || !p.anims.isPlaying) p.play(this.walkKey).setOrigin(0.5, FEET.walk);
           p.anims.timeScale = hurry ? 1.9 : 1;            // walk cycle plays faster so his feet keep up
         }
         const near = this.nearestThing();
-        if (!moving && !this.jumping) {
+        if (!moving && !deep && !this.jumping) {
           const pose = this.cigPose();
           // lighting up / stubbing one out: his own gesture frames (not with the umbrella up: those poses carry it)
           if (pose) {
             p.anims.stop();
-            if (p.texture.key !== pose[0] || p.frame.name !== pose[1]) p.setTexture(pose[0], pose[1]).setOrigin(0.5, FEET.stand);
+            const pk = this.dress(pose[0]);
+            if (p.texture.key !== pk || p.frame.name !== pose[1]) p.setTexture(pk, pose[1]).setOrigin(0.5, FEET.stand);
             p.setFlipX(this.facing < 0);
           }
           // standing next to something he can use (I): he turns to face it, back to us
@@ -1061,7 +1165,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.prompt.setVisible(!!near || this.dark || queueHint);
         if (near && !this.dark) this.prompt.setText(this.things[near].exit || this.room.journey ? `I  ${this.things[near].label}` : "I");
         if (queueHint) this.prompt.setText("Queue");
-        if (near || this.dark || queueHint) this.prompt.setPosition(Math.round(p.x), FLOOR - 71);   // just above his head
+        if (near || this.dark || queueHint) this.prompt.setPosition(Math.round(p.x), Math.round(FLOOR - 71 - this.lift));   // just above his head
       }
       // split the prompt into a key cap and its label: "I  Ticket counter" -> [I] Ticket counter (centred over his head)
       if (this.prompt.visible) {
@@ -1075,11 +1179,12 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       } else this.promptKey.setVisible(false);
 
       // lantern hangs from his hand: find the hand in the current frame
-      const atDesk = p.texture.key === "back";              // back to us: the lantern hangs in front of him, out of sight
+      const atDesk = p.texture.key.startsWith("back");      // back to us: the lantern hangs in front of him, out of sight
       const lift = this.jumping ? JUMP_LIFT[(p.anims.currentFrame?.index ?? 1) - 1] || 0 : 0;
-      p.y = FLOOR + 1 - lift + (this.stompY || 0);       // stompY: he leans onto one foot, grinding out a cigarette
+      p.y = Math.round(FLOOR + 1 - this.lift) - lift + (this.stompY || 0);   // stompY: he leans onto one foot, grinding out a cigarette
+      this.feetY = Math.round(FLOOR + 1 - this.lift);      // People draws whoever is nearer us in front of him
       if (this.playerShadow) {                              // the shadow stays on the floor (doesn't rise with a jump) and shrinks a touch mid-air
-        this.playerShadow.x = Math.round(p.x);
+        this.playerShadow.x = Math.round(p.x); this.playerShadow.y = Math.round(FLOOR + 2 - this.lift);
         this.playerShadow.setScale(Math.max(0.6, 1 - lift / 40), 1).setVisible(!this.dark);
       }
       let hand, feetRow;
@@ -1127,12 +1232,15 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         const mouth = [Math.round(p.x + (m[0] - SPRITE_CX) * this.facing), Math.round(p.y + m[1] + bowed - feetRow)];
         this.placeHeld(Math.round(nearHand[0]), Math.round(nearHand[1]), atDesk, dt, mouth);
       }
+      this.placeCap(p);
+      this.placeSpeaker(time);
       this.roomBright?.colorMatrix.brightness(1 + ROOM_BRIGHT * lv);
       const flicker = 0.24 + Math.sin(time / 70) * 0.015 + Math.sin(time / 23) * 0.01;
       this.lanternLight.setPosition(lx, ly + 5).setAlpha(flicker * lv);   // all light strengths: see the glow(...) calls in create()
       this.lanternCore.setPosition(lx, ly + 5).setAlpha(0.30 * lv);
       const t = Math.round(0x40 + (0xa8 - 0x40) * lv);                      // the keeper is a dark shape until the light comes up
       p.setTint((t << 16) | (t << 8) | t);
+      this.capImg.setTint((t << 16) | (t << 8) | t);
     }
   }
 

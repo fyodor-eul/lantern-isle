@@ -5,6 +5,7 @@
 // also after jump(). To add one: add a line below with a `when` test.
 import "@fontsource/patrick-hand/400.css";
 import { DRILL_TOTAL, PARTS, MANIFEST, M_PARTS } from "./drill.js";
+import { ITEMS } from "./city.js";
 
 // s = { city, phase, step, steps, town }  (step: puzzles solved in Chapter 1, steps: how many there are)
 const ticketDone = (s) => s.city.ticket === s.town || s.city.boarded || s.city.chapter !== "station" || s.phase === "island";
@@ -27,7 +28,8 @@ const ORDERS = [
         "chmod +x: make a file runnable; ./file runs it. find: search for a file by name. sed -i: replace text in a file. awk: work with columns. nano: an editor.",
       ];
       return [["Report to the supervisor", done || f.tr_brief, "The grey-haired man by the door, at the left end of the hall. Walk up to him and press [I]."],
-        ["Get a torch: the equipment locker", done || f.tr_torch, "The tall locker at the far right end of the hall. The torch goes into your inventory."],
+        ["Coveralls and a torch: the equipment locker", done || f.tr_torch, "The tall locker at the far right end of the hall. Both go into your inventory."],
+        ["Put the coveralls on", done || (f.tr_torch && s.city.worn?.body === "coveralls"), "Open the bag ([E]), pick the coveralls, Wear. They go on the Body slot. No coveralls, no console."],
         ["Read rack 7's tag (torch on)", done || f.tr_tag, "Rack 7 is in the dark, right of the console. Hold the torch and switch it on with a double-tap or [F]. Then press [I] at the rack. The tag names the night's folder."],
         ...PARTS.map((p, k) => [`Part ${k + 1}: ${p.title.toLowerCase()} (${end(k) - p.at} lines)`, n >= end(k),
           `At the console. The tasks are on the Shift Log (Shift log tab): answer lines you write in and press Enter; action lines tick themselves when the change is made. ${PART_INFO[k]}`]),
@@ -37,7 +39,8 @@ const ORDERS = [
       const f = s.city.flags;
       if (!training(s) || f.tr_done) return `Clean shift. ${DRILL_TOTAL} of ${DRILL_TOTAL}.`;
       if (!f.tr_brief) return "Report to the supervisor.";
-      if (!f.tr_torch) return "Torch: the equipment locker.";
+      if (!f.tr_torch) return "Coveralls and a torch: the equipment locker.";
+      if (s.city.worn?.body !== "coveralls") return "Coveralls on: the bag, Wear.";
       if (!f.tr_tag) return "The night's folder is written on rack 7's tag. It's dark there: torch.";
       const n = f.tr_step || 0;
       if (n < DRILL_TOTAL) return `Console: line ${n + 1} of ${DRILL_TOTAL}, part ${PARTS.filter((p) => p.at <= n).length} of ${PARTS.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
@@ -87,7 +90,8 @@ const ORDERS = [
     },
     title: "Train to Saltgate, 07:20", detail: "Board at the gate on the departures board. Card checks at the gates.",
     when: (s) => !training(s), state: (s) => (s.city.boarded || s.city.chapter === "saltgate" || island(s) || s.phase === "crossing" ? "done" : "open") },
-  { id: "lodging", steps: (s) => [["Find The Low Tide", s.city.flags.room || island(s), "The inn on Saltgate's street, right of the station. Look for its sign."], ["Register a room", s.city.flags.room || island(s), "Talk to the innkeeper at the desk. The department pays."],
+  { id: "lodging", steps: (s) => [["Find The Low Tide", s.city.flags.room || island(s), "The inn on Saltgate's street, right of the station. Look for its sign."], ["Register a room", s.city.flags.room || island(s), "Talk to the innkeeper at the desk, then fill in the register card. Your department reference is on your work order (7-L)."],
+      ["Find your room", s.city.flags.found3 || s.city.flags.slept || island(s), "Upstairs. The room number is on your key's tag (bag: E). The doors aren't in order."],
       ["Sleep", s.city.flags.slept || island(s) || s.phase === "crossing", "Room 3, upstairs. Press [I] at the bed."]],
     title: "Overnight: Saltgate. The Low Tide", detail: "One night. Charge to department if needed. Off the street by nine.",
     when: saltgateOn, state: (s) => (s.city.flags.room || island(s) || s.phase === "crossing" ? "done" : "open") },
@@ -99,10 +103,10 @@ const ORDERS = [
       ["Light the lighthouse", island(s)]],
     title: "Crossing 06:00, the pier. Ask for Bram", detail: "Ferry suspended. A private boat has been arranged.",
     when: saltgateOn, state: (s) => (island(s) ? "done" : "open") },
-  { id: "relay", steps: (s) => ["Ines's note", "The hidden folder", "The logbook", "The journal", "The weather station", "A safe copy"]
-      .map((t, i) => [t, s.step > i]),
+  { id: "relay", steps: (s) => ["Ines's note", "The hidden folder", "The logbook", "The journal", "The weather station", "Last night", "A safe copy"]
+      .map((t, i) => [t, s.step > i]).concat([["Send the case: Chapter 1", s.city.flags.case1_sent]]),
     title: "Investigate report 7-L/0312, Lantern Isle", detail: "Someone tampers with the relay (MABEL) at 03:05, nightly. Identify the person responsible. Report.",
-    when: island, state: (s) => (s.step >= s.steps ? "done" : "open") },
+    when: island, state: (s) => (s.city.flags.case1_sent ? "done" : "open") },
 ];
 export function workOrders(s) {
   return ORDERS.filter((o) => !o.when || o.when(s))
@@ -134,7 +138,9 @@ const NOTES = [
   ["dot", "Ines's records", "Her folder starts with a dot. Hidden, not locked.", (s) => s.step >= 2],
   ["lantern", "Ines's records", "Keyword at the end of her logbook: LANTERN.", (s) => s.step >= 3],
   ["journal", "Ines's records", "Her real journal: /var/lib/mabel. Changed in the last few days.", (s) => s.step >= 4],
-  ["copy", "Ines's records", "Copied her journal to my home folder: journal.txt.", (s) => s.step >= 6],
+  ["hand", "Ines", "Her note on the table. Her handwriting. “Be kind to her.”", (s) => s.city.flags.case1],
+  ["last", "03:05", "Changed on Mabel last night: the ferry log, at 03:05. Saltgate window, last night: the same minute.", (s) => s.step >= 6],
+  ["copy", "Ines's records", "Copied her journal to my home folder: journal.txt. cp -p: its own dates, not today's.", (s) => s.step >= 7],
 ];
 export function fieldNotes(s) { return NOTES.filter(([, , , when]) => when(s)).map(([id, thread, text]) => ({ id, thread, text })); }
 
@@ -165,4 +171,59 @@ export function openFieldNotes(entries, fresh = new Set(), done) {
   window.addEventListener("keydown", key, true);
   open = { el };
   page.scrollTop = page.scrollHeight;          // newest at the bottom: start there
+}
+
+// --- his personnel record (the Profile tab): what Brightline keeps on him, and where he is now -----------------
+// No surname: nobody learns one. The record says what he is for, never who he is.
+const CITED = { smoke: "smoking", torch: "torch, lit room", umbrella: "umbrella, indoors" };
+export function profile(s) {
+  const f = s.city.flags, c = s.city;
+  const assignment = training(s) && !f.w2_done ? "Relay floor, Hall 7"
+    : island(s) ? "Lantern Isle · case 7-L/0312"
+    : "Reassigned: Lantern Isle · 7-L/0312";
+  const lodging = island(s) ? "The lighthouse, Lantern Isle"
+    : f.room ? "The Low Tide, Saltgate · Room 3"
+    : saltgateOn(s) ? "Saltgate · none yet"
+    : "Block 9, flat 41-C";
+  const held = c.held?.();
+  const cited = Object.entries(f.cited || {}).filter(([, n]) => n > 0);
+  return {
+    record: [
+      ["Name", "ELIAS"],
+      ["Surname", "Not on record"],
+      ["Grade", "Relay lineman, II"],
+      ["Addressed as", "Forty-One"],
+      ["Posting", "Relay Hall 7 · Desk 41"],
+      ["Clearance", "Maintenance only. Not to read traffic."],
+      ["Consent", "ALWAYS ON"],
+    ],
+    now: [
+      ["Assignment", assignment],
+      ["Location", s.where || "-"],
+      ["Lodging", lodging],
+      ["Time", c.clock()],
+      ["Credits", `₡${c.money}`],
+      ["In hand", held ? (held === "ticket" ? `Ticket: ${c.ticket}` : ITEMS[held]?.name || held) : "Nothing"],
+    ],
+    conduct: cited.length ? cited.map(([k, n]) => `Officer's note: ${CITED[k] || k}${n > 1 ? ` ×${n}` : ""}`) : ["No notes on file."],
+    remark: "Reliable. Quiet. Does not ask questions.",
+  };
+}
+
+// --- his phone (the Phone tab): Brightline's messages to him, his calls, and the work orders ------------------
+// [id, kind, time, text, when]. kind: "in" (to him), "out" (his reply), "call". Times are the game clock; a time that
+// depends on when it happened comes from a flag (f.calledAt...). wait(s): the message still wants an answer.
+const PHONE_LOG = [
+  ["shift", "in", () => "06:40", "RELAY HALL 7. SHIFT 07:00. DESK 41. ALWAYS ON.", () => true],
+  ["assign", "in", () => "21:10", "REASSIGNMENT: LANTERN ISLE. ANOMALY 7-L/0312. DEPART CENTRAL 07:20. ONE WAY.", (s) => !training(s)],
+  ["lodging", "in", () => "07:02", "SALTGATE: THE LOW TIDE. ONE NIGHT. CHARGE TO DEPT 7-L. OFF THE STREET BY 21:00.", (s) => saltgateOn(s)],
+  ["ferry", "in", () => "07:03", "FERRY SUSPENDED. PRIVATE CROSSING ARRANGED: THE PIER, 06:00. ASK FOR BRAM.", (s) => saltgateOn(s)],
+  ["call1", "call", (s) => s.city.flags.calledAt || "19:55", "No number · incoming · 0:48", (s) => s.city.flags.called],
+  ["confirm", "in", (s) => s.city.flags.confirmAt || "20:20", "CONFIRM ARRIVAL: SALTGATE. ANY CONTACT TO REPORT?", (s) => s.city.flags.called && s.city.flags.met],
+  ["none", "out", (s) => s.city.flags.checkinAt || "20:21", "None.", (s) => s.city.flags.checkin],
+  ["noted", "in", (s) => s.city.flags.checkinAt || "20:21", "NOTED. CROSSING 06:00. ALWAYS ON.", (s) => s.city.flags.checkin],
+];
+export function phoneLog(s) {
+  return PHONE_LOG.filter(([, , , , when]) => when(s)).map(([id, kind, time, text]) => ({ id, kind, time: time(s), text,
+    wait: id === "confirm" && !s.city.flags.checkin }));
 }

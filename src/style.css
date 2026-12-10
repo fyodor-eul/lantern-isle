@@ -326,8 +326,12 @@ body.mobile #mbar { display: flex; flex-direction: column; position: fixed; top:
 #mpad { display: flex; justify-content: space-between; align-items: center; gap: 10px;
   padding: 10px 12px calc(16px + env(safe-area-inset-bottom)); }
 #mpad button { background: #0f1215; color: #c8d0d6; border: 1px solid #3a4148; border-radius: 14px; font: 20px monospace; padding: 0; }
-#mpad .walk { display: flex; gap: 10px; }
-#mpad .walk button { width: 70px; height: 112px; font-size: 28px; }          /* big: you hold these */
+#mpad .walk { display: grid; grid-template-columns: 54px 44px 54px; grid-template-rows: 52px 52px; gap: 6px; }
+#mpad .walk button { font-size: 26px; }                                        /* big: you hold these */
+#mpad .walk button[data-hold^="ArrowLeft"] { grid-column: 1; grid-row: 1 / span 2; }
+#mpad .walk button[data-hold^="ArrowUp"] { grid-column: 2; grid-row: 1; font-size: 18px; }
+#mpad .walk button[data-hold^="ArrowDown"] { grid-column: 2; grid-row: 2; font-size: 18px; }
+#mpad .walk button[data-hold^="ArrowRight"] { grid-column: 3; grid-row: 1 / span 2; }
 #mpad .acts { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: 52px 52px; gap: 8px; }
 #mpad .acts button[data-key="i,73"] { grid-row: span 2; font-size: 26px; color: #d9c08a; }   /* interact: the big one */
 #mpad .acts button[data-key=" ,32"] { grid-column: span 2; }                                    /* jump: wide, under E and ✕ */
@@ -572,7 +576,7 @@ kbd { display: inline-block; min-width: 1em; padding: 0 0.35em; margin: 0 0.1em;
 body:not(.mobile) #dialog { z-index: 70; left: calc((100vw - var(--sw)) / 2); bottom: calc(var(--bh) + 14px * var(--ui));
   max-width: calc(100vw - var(--sw) - 24px); }
 body:not(.mobile) #note { z-index: 70; left: calc((100vw - var(--sw)) / 2); bottom: calc(var(--bh) + 12px); }
-#newspaper, #notebook { z-index: 70; }
+#newspaper, #notebook, #register { z-index: 70; }   /* paper on top of the docked panels */
 body:not(.mobile) #dialog { transform: translateX(-50%) scale(1); bottom: calc(var(--bh) + 26px); }
 /* laptops: a compact dialogue box (not scaled up with the screen) */
 body:not(.mobile) #dialog { transform: translateX(-50%); width: min(500px, calc((100vw - var(--sw)) * 0.5)); min-width: 340px;
@@ -703,3 +707,192 @@ body.mobile #dialog button { margin-right: 0; }
 #drawer .rp-wait { font-size: 0.8em; color: #7a766b; font-style: italic; padding-bottom: 2px; }
 #drawer .rp-qs li.action.ok .rp-ink { font-size: 1.25em; }
 #drawer .rp-ask code { font: inherit; white-space: nowrap; background: rgba(58,56,50,0.1); padding: 0 3px; border-radius: 2px; color: #2a2a26; }
+
+/* The Low Tide's guest register: an index card, typed labels, his handwriting on the lines, the innkeeper's red pencil */
+#register { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 6, 8, 0.72); transition: opacity 0.25s; }
+#register.out { opacity: 0; }
+#register .rg-card { position: relative; width: min(460px, 92vw); box-sizing: border-box; padding: 20px 26px 16px;
+  transform: rotate(1.2deg); color: #2b2620; font-family: "Special Elite", monospace; font-size: 14px;
+  background-color: #cfc6b2;
+  background-image: radial-gradient(ellipse at 50% 40%, rgba(0,0,0,0) 55%, rgba(60,45,25,.28) 100%),
+                    radial-gradient(circle at 82% 18%, rgba(120,90,50,.16), transparent 22%);
+  box-shadow: 0 16px 30px rgba(0,0,0,.65), inset 0 0 24px rgba(70,55,35,.35); }
+#register .rg-top { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.14em; color: #5a5146; }
+#register .rg-title { margin-top: 8px; font-size: 22px; letter-spacing: 0.06em; text-transform: uppercase;
+  border-bottom: 2px solid #2b2620; padding-bottom: 4px; }
+#register .rg-sub { font-size: 11px; color: #6a6052; margin: 4px 0 12px; }
+#register .rg-row { display: grid; grid-template-columns: 170px 1fr; align-items: end; gap: 8px; margin: 9px 0 0; }
+#register .rg-row.now .rg-label { color: #000; }
+#register .rg-label { font-size: 13px; color: #4a4238; padding-bottom: 3px; }
+#register .rg-line { border-bottom: 1px solid #4a4238; min-height: 30px; display: flex; align-items: end; }
+#register .rg-hand { font-family: "Caveat", cursive; font-size: 26px; line-height: 1; color: #1c2a44; padding: 0 4px 1px; }
+#register .rg-in { width: 100%; background: transparent; border: 0; outline: 0; caret-color: #1c2a44; }
+#register .rg-in.bad { color: #8a2b22; }
+#register .rg-note { margin: 3px 0 0 178px; font-family: "Caveat", cursive; font-size: 20px; color: #a4382c; transform: rotate(-1deg); }
+#register .rg-signrow { margin-top: 16px; }
+#register .rg-sig { font-size: 32px; }
+#register .rg-wait { font-size: 12px; color: #7a6f60; padding-bottom: 4px; }
+#register .rg-stamp { position: absolute; right: 26px; bottom: 34px; padding: 2px 10px; transform: rotate(-12deg);
+  border: 3px solid rgba(140, 40, 32, .75); color: rgba(140, 40, 32, .75); font-size: 20px; letter-spacing: 0.2em;
+  animation: rg-stamp 0.18s ease-out; }
+@keyframes rg-stamp { from { transform: rotate(-12deg) scale(1.6); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: 1; } }
+#register .rg-foot { margin-top: 14px; font-size: 11px; color: #7a6f60; }
+
+/* ================= reading / filling in, as a tab of the side panel (drawer.js) =================
+   the newspaper, the notebook, the note, the register card: no longer laid over the game, but in the panel beside it */
+#drawer #newspaper, #drawer #notebook, #drawer #register, #drawer #papernote { position: static; inset: auto; z-index: auto; display: block;
+  background: none; padding: 10px 10px 16px; transition: none; }
+#drawer .dw-tabs button.paper { color: #d9c08a; }
+/* the newspaper, one column */
+#drawer #newspaper .np-wrap, #drawer #newspaper .np-wrap.turn { transform: none; zoom: 1; animation: np-turn-flat 0.25s ease-out; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6)); }
+@keyframes np-turn-flat { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+#drawer #newspaper .np-sheet { width: auto; max-height: none; padding: 16px 16px 14px; font-size: 14px; line-height: 1.4; }
+#drawer #newspaper .np-mast { grid-template-columns: 1fr 1fr; gap: 6px; }
+#drawer #newspaper .np-mast h1 { grid-column: 1 / -1; order: -1; font-size: 36px; }
+#drawer #newspaper .np-ear { font-size: 10px; padding: 3px 4px; }
+#drawer #newspaper .np-dateline { flex-wrap: wrap; gap: 2px 10px; font-size: 11px; letter-spacing: 0.5px; }
+#drawer #newspaper .np-head { font-size: 26px; }
+#drawer #newspaper .np-deck { font-size: 14px; }
+#drawer #newspaper .np-body, #drawer #newspaper .np-body.has-photo { grid-template-columns: 1fr; }
+#drawer #newspaper .np-lead, #drawer #newspaper .np-body:not(.has-photo) .np-lead { column-count: 1; }
+#drawer #newspaper .np-img { height: 150px; }
+#drawer #newspaper .np-cols { grid-template-columns: 1fr; }
+#drawer #newspaper .np-cols > * { border-left: none; padding: 10px 0 0; border-top: 1px solid rgba(26, 31, 35, 0.55); }
+#drawer #newspaper .np-cols > *:first-child { border-top: none; padding-top: 0; }
+#drawer #newspaper .np-notices { margin: 10px 0 0; }
+#drawer #newspaper .np-foot > span:not(:nth-child(2)) { cursor: pointer; }
+/* the notebook */
+#drawer #notebook .nb-page { width: auto; min-height: 300px; transform: rotate(0.6deg); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55); }
+#drawer #notebook .nb-foot > span:not(:nth-child(2)) { cursor: pointer; }
+#drawer #notebook p { margin: 0; }
+/* the register card */
+#drawer #register .rg-card { width: auto; padding: 16px 18px 14px; transform: rotate(0.6deg); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(70, 55, 35, 0.35); }
+#drawer #register .rg-row { grid-template-columns: 118px 1fr; }
+#drawer #register .rg-note { margin-left: 126px; }
+#drawer #register .rg-label { font-size: 12px; }
+/* the note: a torn scrap of squared paper, in pencil */
+#papernote .pn-scrap { margin: 18px auto 0; width: 82%; box-sizing: border-box; padding: 20px 22px 22px; transform: rotate(-2deg);
+  color: #3b3d40; font: 26px/1.25 "Caveat", cursive; text-shadow: 0 0 0.6px rgba(40, 42, 46, 0.6);
+  background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(60, 80, 100, 0.14) 13px 14px),
+              repeating-linear-gradient(90deg, transparent 0 13px, rgba(60, 80, 100, 0.14) 13px 14px),
+              radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(60, 50, 30, 0.3) 100%), #c9c4b6;
+  clip-path: polygon(0 3%, 9% 0, 23% 2%, 41% 0, 58% 3%, 77% 0, 100% 2%, 98% 52%, 100% 100%, 71% 97%, 52% 100%, 30% 96%, 12% 100%, 0 97%, 2% 48%);
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)); }
+#papernote .pn-scrap p { margin: 0; }
+#papernote .pn-aside { margin: 18px 6px 0; color: #9fb0bb; font-size: 0.9em; font-style: italic; }
+#papernote .pn-foot { margin: 14px 6px 0; color: #5d6870; font-size: 0.8em; cursor: pointer; }
+#drawer .dw-meta { white-space: nowrap; }
+#drawer .dw-tabs:has(.paper) .dw-meta { display: none; }
+#drawer #register .rg-card, #drawer #notebook .nb-page { transform: rotate(0.4deg); }
+
+/* ================= the Profile tab: his Brightline personnel record ================= */
+#drawer .pf-card { margin: 0 8px 8px; padding: 10px 14px 14px; color: #c8d0d6; background: #12161a; border: 1px solid #2a3036; }
+#drawer .pf-head { display: flex; justify-content: space-between; padding-bottom: 4px; border-bottom: 1px solid #3a4148;
+  font-size: 0.72em; letter-spacing: 0.18em; color: #5d6870; }
+#drawer .pf-top { display: flex; gap: 12px; align-items: center; margin: 12px 0 6px; }
+#drawer .pf-photo { width: calc(72px * var(--ui)); height: calc(72px * var(--ui)); flex: none; border: 1px solid #3a4148; background: #0b0d10;
+  display: flex; align-items: center; justify-content: center; }
+#drawer .pf-photo img { width: 100%; height: 100%; image-rendering: pixelated; filter: grayscale(0.6) contrast(1.05); }
+#drawer .pf-name { font-size: 1.35em; letter-spacing: 0.2em; color: #e3e8ec; }
+#drawer .pf-sub { font-size: 0.85em; color: #8fa1ad; }
+#drawer .pf-stamp { display: inline-block; margin-top: 6px; padding: 0 6px; border: 1px solid #a3362c; color: #c0473b;
+  font-size: 0.72em; letter-spacing: 0.2em; transform: rotate(-3deg); }
+#drawer .pf-card h5 { margin: 12px 0 4px; font-weight: 400; font-size: 0.72em; letter-spacing: 0.18em; text-transform: uppercase; color: #d9c08a; }
+#drawer .pf-row { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; padding: 2px 0; border-bottom: 1px dotted #262c32; }
+#drawer .pf-row span { color: #5d6870; }
+#drawer .pf-row b { font-weight: 400; color: #c8d0d6; }
+#drawer .pf-card p.pf-c { margin: 2px 0; color: #9fb0bb; }
+#drawer .pf-card p.pf-remark { margin: 2px 0; color: #9fb0bb; font-style: italic; }
+#drawer .dw-meta { display: none; }                 /* the time and credits are on the game screen, and on Profile */
+
+/* ================= the Phone tab: Messages | Calls | Orders ================= */
+#drawer .dw-tabs { overflow-x: auto; scrollbar-width: none; }
+#drawer .dw-tabs button { padding-left: 8px; padding-right: 8px; white-space: nowrap; flex: none; }
+#drawer .dw-dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: #c0473b; vertical-align: 0.2em; }
+#drawer .ph { margin: 0 8px 8px; border: 1px solid #2a3036; background: #0b0e11; }
+#drawer .ph-bar { display: flex; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid #262c32;
+  font-size: 0.72em; letter-spacing: 0.14em; color: #5d6870; }
+#drawer .ph-sub { display: flex; border-bottom: 1px solid #262c32; }
+#drawer .ph-sub button { flex: 1; font: inherit; font-size: 0.85em; color: #8fa1ad; background: none; border: none; border-bottom: 2px solid transparent;
+  padding: 6px 4px; cursor: pointer; }
+#drawer .ph-sub button.on { color: #e3e8ec; border-bottom-color: #d9c08a; }
+#drawer .ph-sub button b { font-weight: 400; color: #0d1013; background: #c0473b; border-radius: 8px; padding: 0 5px; font-size: 0.85em; }
+#drawer .ph-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#drawer .ph-from { font-size: 0.72em; letter-spacing: 0.18em; color: #5d6870; text-align: center; }
+#drawer .ph-msg { max-width: 86%; padding: 6px 10px; border: 1px solid #2a3036; background: #12161a; align-self: flex-start; }
+#drawer .ph-msg.out { align-self: flex-end; background: #1f1c15; border-color: #4a4130; }
+#drawer .ph-msg.new { border-color: #c0473b; }
+#drawer .ph-text { letter-spacing: 0.03em; }
+#drawer .ph-time { margin-top: 2px; font-size: 0.75em; color: #5d6870; }
+#drawer .ph-reply { margin-top: 6px; font: inherit; font-size: 0.85em; padding: 2px 12px; background: #d9c08a; color: #0d1013; border: none; border-radius: 4px; cursor: pointer; }
+#drawer .ph-call { display: flex; justify-content: space-between; gap: 8px; padding: 6px 4px; border-bottom: 1px dotted #262c32; }
+#drawer .ph-call.new span:first-child { color: #c0473b; }
+#drawer .ph-empty { color: #5d6870; text-align: center; padding: 16px 0; }
+#drawer .ph-order { padding: 6px 4px; border-bottom: 1px dotted #262c32; }
+#drawer .ph-order .t { display: flex; justify-content: space-between; gap: 8px; }
+#drawer .ph-order .t span:last-child { font-size: 0.78em; letter-spacing: 0.08em; color: #5d6870; white-space: nowrap; padding-top: 0.15em; }
+#drawer .ph-order.open .t span:last-child { color: #d9c08a; }
+#drawer .ph-order:not(.open) { color: #6d7a83; }
+#drawer .ph-order .d { margin-top: 2px; font-size: 0.85em; color: #9aa7b0; }
+#drawer .dw-tabs button { letter-spacing: 0; font-size: 0.94em; }
+#drawer .ph-top { position: sticky; top: -8px; z-index: 1; background: #0b0e11; }
+#drawer .ph-call small { display: block; margin-left: 1.2em; font-size: 0.8em; color: #5d6870; }
+
+/* ================= the bag's Worn slots (Head / Coat / Boots), like armour in Minecraft ================= */
+.bag-worn { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid #262c32; }
+.bag-worn .bw-t { font-size: 0.75em; letter-spacing: 0.16em; color: #5d6870; margin-right: 4px; }
+.bw-slot { position: relative; width: calc(44px * var(--ui, 1)); height: calc(44px * var(--ui, 1)); border: 1px dashed #3a4148; background: #0b0d10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: default; }
+.bw-slot span { font-size: calc(9px * var(--ui, 1)); color: #4a545b; }
+.bw-slot.on { border: 1px solid #d9c08a; cursor: pointer; }
+.bw-slot.on span { color: #9fb0bb; }
+.bw-slot img { width: calc(26px * var(--ui, 1)); height: calc(26px * var(--ui, 1)); image-rendering: pixelated; }
+#bagdock { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+#bagdock .bag-grid { grid-row: 1 / span 2; }
+#bagdock .bag-worn { grid-column: 2; grid-row: 1; border-left: 1px solid #262c32; }
+#bagdock .cf { grid-row: 2; }
+#bagdock .ck { grid-row: 3; }
+#bagdock .bag-bar { grid-row: 4; }
+
+/* ================= dialogue: in the panel under the picture, not over it =================
+   Laptops: it takes the bottom panel's space (over the bag / terminal) while people talk; phones: the space under the
+   picture. Dark, like the other panels; the picture stays clear (a small marker in the scene shows who's talking).
+   (The prologue's story cards keep their paper.) */
+body.dock-bottom:not(.mobile) #dialog, body.mobile #dialog {
+  clip-path: none; filter: none; background: #0d1013; border: none; border-top: 1px solid #2a3036; border-radius: 0;
+  color: #c8d0d6; font: calc(14px * var(--ui, 1))/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  box-sizing: border-box; overflow: auto; }
+body.dock-bottom:not(.mobile) #dialog {
+  left: 0; right: var(--sw); bottom: 0; top: auto; width: auto; min-width: 0; max-width: none; transform: none;
+  height: calc(var(--bh) - 34px); padding: calc(16px * var(--ui)) calc(28px * var(--ui)); z-index: 53; }
+body.dock-bottom:not(.mobile) #dialog.with-face { padding-left: calc(124px * var(--ui)); min-height: 0; }
+body.dock-bottom:not(.mobile) #dialog-face, body.mobile #dialog-face {
+  width: calc(76px * var(--ui, 1)); height: calc(76px * var(--ui, 1)); left: calc(28px * var(--ui, 1)); top: calc(18px * var(--ui, 1));
+  border: 1px solid #3a4148; background: #0b0d10; }
+body.mobile #dialog { padding: 14px 16px 12px; font-size: 14px; }
+body.mobile #dialog.with-face { padding-left: 104px; min-height: 0; }
+body.mobile #dialog-face { width: 72px; height: 72px; left: 16px; top: 14px; }
+body.dock-bottom:not(.mobile) #dialog-who, body.mobile #dialog-who {
+  font: inherit; font-size: 0.8em; letter-spacing: 0.16em; text-transform: uppercase; color: #d9c08a; margin-bottom: 4px; }
+body.dock-bottom:not(.mobile) #dialog-text, body.mobile #dialog-text { color: #e3e8ec; line-height: 1.6; max-width: 70ch; }
+body.dock-bottom:not(.mobile) #dialog.speech #dialog-text, body.mobile #dialog.speech #dialog-text { color: #e3e8ec; }
+body.dock-bottom:not(.mobile) #dialog.narration #dialog-text, body.mobile #dialog.narration #dialog-text {
+  color: #9fb0bb; border-left: 2px solid #3a4148; }
+body.dock-bottom:not(.mobile) #dialog-input, body.mobile #dialog-input {
+  font: inherit; color: #e3e8ec; background: transparent; border: none; border-bottom: 1px solid #3a4148; }
+body.dock-bottom:not(.mobile) #dialog-hint, body.mobile #dialog-hint { font: inherit; font-size: 0.9em; color: #9fb0bb; }
+body.dock-bottom:not(.mobile) #dialog-status.ok, body.mobile #dialog-status.ok { color: #3fbf7f; }
+body.dock-bottom:not(.mobile) #dialog-status.bad, body.mobile #dialog-status.bad { color: #e06c75; }
+body.dock-bottom:not(.mobile) #dialog button, body.mobile #dialog button {
+  font: inherit; font-size: 0.82em; color: #5d6870; border-bottom: 1px dashed #3a4148; margin-right: 0; }
+body.dock-bottom:not(.mobile) #dialog button:hover, body.mobile #dialog button:hover,
+body.dock-bottom:not(.mobile) #dialog button:focus, body.mobile #dialog button:focus { color: #c8d0d6; border-bottom-style: solid; }
+body.dock-bottom:not(.mobile) #dialog .buttons { position: absolute; right: calc(28px * var(--ui)); bottom: calc(10px * var(--ui)); margin: 0; }
+body.mobile #dialog { z-index: 45; border: 1px solid #2a3036; }   /* above the side panel when that's open under the picture */
+
+/* the island's case file (Case 7-L/0312): the shift log's paper, plus a hint button on the open line */
+#drawer .rp-case .rp-ask i { color: #5b574d; }
+#drawer .rp-hintbtn { margin-top: 4px; font: 0.78em/1 inherit; font-family: inherit; color: #7a766b; background: none;
+  border: 1px dashed #b3ad9d; border-radius: 2px; padding: 2px 7px; cursor: pointer; }
+#drawer .rp-hintbtn:hover { color: #2a2a26; border-color: #7a766b; }

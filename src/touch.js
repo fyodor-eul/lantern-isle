@@ -25,13 +25,13 @@ export function setupTouch({ term, emulator, ui }) {
     <div id="mtext"><div class="obj"></div><div class="note"></div></div>
     <div id="mhot">${Array.from({ length: SLOTS }, (_, i) => `<button data-slot="${i}"><b>${i + 1}</b><img alt=""><i></i></button>`).join("")}</div>
     <div id="mpad">
-      <div class="walk"><button data-hold="ArrowLeft,37">◀</button><button data-hold="ArrowRight,39">▶</button></div>
+      <div class="walk"><button data-hold="ArrowLeft,37">◀</button><button data-hold="ArrowUp,38">▲</button><button data-hold="ArrowDown,40">▼</button><button data-hold="ArrowRight,39">▶</button></div>
       <div class="acts"><button data-key="i,73">I</button><button data-key="e,69">E</button><button data-key="Escape,27">✕</button>
         <button data-key=" ,32">jump</button></div>
     </div>`;
   document.body.appendChild(bar);
 
-  // hold ◀ ▶ to walk: down while the finger is on the button, up when it lifts or slides off
+  // hold ◀ ▶ ▲ ▼ to walk: down while the finger is on the button, up when it lifts or slides off
   for (const b of bar.querySelectorAll("[data-hold]")) {
     const [k, c] = b.dataset.hold.split(",");
     let down = false;

@@ -7,7 +7,7 @@ the player troubleshoots. Scenes and dialogue are in [story.md](story.md); open 
 (vm.md). **Report** = a report form like the drill's: findings written in, the fix checked on the machine.
 
 ```
-OPENING          Title → Cold open (03:05) → Lantern Isle → The drill → The letter
+OPENING          Title → Cold open (03:05) → Lantern Isle → Day Shift, Relay Hall 7 (W1 floor · lunch queue · W2 manifest desk) → The letter
 JOURNEY          Central Station → the train → Saltgate (inn, Ines, 03:05 at the window)
 PROLOGUE         The crossing → the pier → the lighthouse
 STORY 1          1 Lighthouse → 2 Bakery → 3 Post Office → 4 Ferry Office → 5 Archive → 6 Weather Station
@@ -24,20 +24,20 @@ STORY 2          The city again → Ines disappears → reading what passes thro
   someone at Mabel. No names yet.
 - **Commands:** none.
 
-### Playable: The drill (Relay Hall 7, the day before)
-- **What happens:** Elias's yearly recertification, after hours. The supervisor (seen again in Story 2) sends him to
-  the locker for a torch, to rack 7's tag for the drill folder, then to the practice console. The tutorial for
-  walking, **I**, the bag, Tasks, Notes and the Report form.
-- **Physical task** *(planned)*: crimp an RJ45 cable (T568B order, crimp, test) and plug the practice console into
-  the switch before the drill starts.
-- **Commands (the Report form, 21 lines, four parts):**
-  - Part 1, finding your way: `pwd` · `cd` · `ls` · `cat`
-  - Part 2, files: `ls -a` · `mkdir` · `ls -l` (owner) · `cp` · `cp -p` · `sudo cp -a` · `mv` · `rm`
-  - Part 3, reading text: `tail` · `grep` · `grep | wc -l` · `grep -v`
-  - Part 4, permissions, search, editing: `chmod +x` · `find` · `sed -i` · `awk` · `nano`
-- **Setup:** /tmp/drill (written when he sits down): relay.log owned by **hale**, a hidden `.spare`, a vault for
-  `find`, check.sh without its x, config.txt, duty.txt, notice.txt. `sudo` for the player.
-- **Clue:** line 12: an unlisted login at **03:05** in the drill log. *"Drill data. Ignore it."*
+### Playable: Day Shift (Relay Hall 7, the day before)
+Elias's ordinary workday — the tutorial as his real job, maintaining the relays (never reading what passes through).
+*(Reskin of the built drill; returns in Story 2 as Chapter 0, the reprise with things wrong.)* Three scenes:
+- **W1 — the relay floor (the fault queue):** the basics as relay maintenance — walking, **I**, the bag, Tasks,
+  Notes, the work log (Report form). Commands: `pwd`·`cd`·`ls`·`cat` · `ls -a`·`mkdir`·`ls -l`·`cp`·`cp -p`·
+  `sudo cp -a`·`mv`·`rm` · `tail`·`grep`·`grep | wc -l`·`grep -v` · `chmod +x`·`find`·`sed -i`·`awk`·`nano`.
+  *(Planned: the RJ45-crimp mini-game, and the patch-panel → `ip link`/`ping` moved here from Chapter 0.)* The
+  **03:05 clue** appears in a real relay log. *"Not a relay. Ignore it."*
+- **Lunch — the coffee queue (no commands):** a **long, slow** queue — a breather and city worldbuilding. Plant a
+  named regular who is **missing from this queue** in Story 2.
+- **W2 — the manifest desk (text processing):** tidying the day's lists — `cut`·`sort -u`·`uniq -c`·`sed -E`·
+  `awk` arrays — on a small (~8-row) file; the bakery repeats these on thousands.
+- **Setup:** the relay-floor files (relay.log owned by **hale**, `.spare`, a vault for `find`, check.sh, config.txt,
+  duty.txt, notice.txt; `sudo`); a small `~/shift/manifest.csv`. End of shift: the Supervisor hands the letter.
 
 ### The letter
 - **What happens:** the supervisor hands Elias a sealed letter. Reassigned to Lantern Isle: anomaly report
@@ -67,19 +67,30 @@ STORY 2          The city again → Ines disappears → reading what passes thro
 
 ### Chapter 1: The Lighthouse
 - **What happens:** Ines's handover note: *"Mabel isn't broken. She's being used."* Elias follows her trail through
-  Mabel's files: a hidden folder, a long logbook, a journal hidden where Mabel keeps her own things. It confirms
-  someone works on Mabel at 03:05, and points to the weather station.
-- **Commands:** `cat` · `ls -a` · `tail -n` · `find -type f -name -mtime` (files changed recently) · `grep -c` · `cp`
-- **Setup:** Ines's home folder with `.ines`, the logbook, `/var/lib/mabel/.journal.txt`.
-- **Clue:** keyword **LANTERN**; the journal; the weather station mentioned 3 times.
+  Mabel's files: a hidden folder, a long logbook, a journal hidden where Mabel keeps her own things. It says someone
+  logs in at night from the weather station. Then the first triage question, *what changed last night?*: the ferry
+  log, at **03:05**. He copies the journal with its dates kept. The Ministry asks for status; he sends Chapter 1.
+- **Commands:** `cat` · `ls -a` · `tail -n` · `find -type f -name -mtime` · `grep -c` ·
+  `find / -mtime -1 -type f 2>/dev/null` + `ls -l` (triage) · `cp -p`
+- **Setup:** Ines's home folder with `.ines`, the logbook, `/var/lib/mabel/.journal.txt` (a few days old), decoy
+  journals; `/var/lib/mabel/ferry/runs.log` touched to **yesterday 03:05** when the chapter starts; a little noise
+  changed in the last day.
+- **Clue:** keyword **LANTERN**; the weather station named 3 times; the ferry log changed at 03:05 (Chapter 4 opens it).
+- **Case file:** opens here (Report tab, *Case 7-L/0312*). *Findings — Chapter 1*: keeper's records · keeper's
+  journal · night logins · changed last night · evidence preserved · open question. Each line fills itself when its
+  puzzle is confirmed. Every chapter adds a section; the finale sends it.
+
+*(The text-processing warm-up is now Scene W2 of the opening shift — the manifest desk — not a separate lighthouse
+session. The bakery repeats it with a one-line callback.)*
 
 ### Chapter 2: The Bakery
 - **What happens:** Marta keeps baking the wrong bread. Her order file (~5,000 rows) is a mess: shouting names,
   stray spaces, three date formats, every rye order twice. Elias cleans it, and finds the real best seller.
-- **Commands:** `wc -l` · `tail -n +2` · `cut -d,` · `sort -u` · `uniq -c` · `tr` · `sed -E` · `awk` (fields, `NF`,
-  `!seen[$0]++`, sums) · pipes and `>`
+- **Commands:** the Training-2 toolkit, now on a big file: `wc -l` · `tail -n +2` · `cut -d,` · `sort -u` ·
+  `uniq -c` · `tr` · `sed -E` · `awk` (fields, `NF`, `!seen[$0]++`, arrays, sums) · pipes and `>`. Gentle order:
+  simple moves first, arrays only after the player has done one in Training 2.
 - **Setup:** orders.csv generated by setup.sh; checks test properties (no capitals, one date format, no duplicates).
-- **Troubleshooting + Report** *(planned)*: what was wrong with the orders, the evidence, the fix.
+- **Case file** *(planned)*: adds a *what was wrong / the fix* section.
 
 ### Chapter 3: The Post Office
 - **What happens:** Ferdinand's letters have the Mayor's old address. Rowan helps, with good hints: the player
@@ -147,6 +158,9 @@ STORY 2          The city again → Ines disappears → reading what passes thro
 | Ines disappears | Department 4-C has no record of her. | searching records: `grep -r`, `find` |
 | Reading what passes through | Elias opens the intercepts: the watch lists. | **log analysis, SIEM-style**: `grep`, `awk`, `sort`, `uniq -c`, `journalctl` over a central log host |
 | Elias under watch | From here on he breaks his own rules on watched machines. A **suspicion** meter: what he does leaves traces; the supervisor and the wall screen react. Choices: when, whose account, whether to tell Tobias. | reading the monitoring from outside: who logged in, what changed, what ran when (`last`, `journalctl`, `find -mtime`), and seeing his own actions in it |
+| Covering tracks | He tries to clear what he left — but Brightline keeps remote copies, so it's never clean: the gap is itself a trace, suspicion rises, a copy surfaces later. The mirror of Story 1 (he caught Rowan by his traces). A blue-team lesson wearing a red-team coat: every removal is then seen from the monitoring side. Full design in [plan.md](plan.md#covering-tracks-story-2). | each trace and its tell — history (`history -c`, `~/.bash_history`, `HISTFILE`), login records (`last`/`who`/`lastlog`: wtmp, btmp), logs (`truncate`, `journalctl --vacuum-time`, `/var/log`, rotated + remote copies), timestamps (`touch -t`/`-r`, with ctime via `stat` giving it away), `shred`/`rm` |
+| Impersonation (account ≠ person) | To reach intercepts his own account can't, Elias borrows an **authority** login (the supervisor's / an inspector's maintenance account), turning Brightline's access against it. The mirror of Story 1 (Rowan ran under `rpost`; the logs named the account, not the man). Never clean: the tell is context that can't be true — the supervisor's account acting *from the island* at 03:05 ("impossible travel"). Borrow only, never crack/steal. Full design in [plan.md](plan.md#impersonation-account--person-story-2). | accounts & uids (`id`, `whoami`, `su`, `sudo -u`), permissions as what each account can reach, reading the auth log to tell which account acted and spot the mismatch |
+| Hiding the source | A tracing lesson: logins record *where* they came from. Elias pivots through a **jump host** so the target logs the jump's address, not his — but each hop logs the one before it, and the central store has the whole chain, so an investigator walks it back hop by hop (as Elias did to Rowan). Jump/pivot only, not real-internet anonymity. Full design in [plan.md](plan.md#hiding-the-source-where-a-connection-came-from-story-2). | reading source IPs (`last -a`, `who`, `ss -tnp`, auth log), `ssh -J` / manual pivots, following a connection chain through the central store |
 | The other reading | Story 1 again, now true: what `fogd` was really doing. | re-reading Story 1's evidence |
 | Back to Lantern Isle | The island, after. | **nmap** and the story's own exploit scripts, only against the island's hosts; a **mail server** only if needed |
 | The ending | The cable, the storm, the cable-layer, the fight at Mabel's terminal. | everything |

@@ -22,10 +22,10 @@ const SCENES = [
   ] },
 
   { id: "P1", img: "/locations/flat.png", pages: [
-    ["TECHNICIAN ELIAS, RELAY HALL 7. REASSIGNMENT.", "DEPARTMENT 7-L (LANTERN ISLE). ANOMALY REPORT 7-L/0312: REPEATED TAMPERING WITH RELAY \"MABEL\", 03:05, NIGHTLY.",
+    ["LINEMAN ELIAS, RELAY HALL 7. REASSIGNMENT.", "DEPARTMENT 7-L (LANTERN ISLE). ANOMALY REPORT 7-L/0312: REPEATED TAMPERING WITH RELAY \"MABEL\", 03:05, NIGHTLY.",
      "IDENTIFY THE PERSON RESPONSIBLE. REPORT. A NEW KEEPER WILL ACCOMPANY YOU.",
      "TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE (COAST). CROSSING ARRANGED FROM SALTGATE."],
-    ["Reported by: Technician Ines, departing keeper."],
+    ["Reported by: Lineman Ines, departing keeper."],
     ["He read it twice. The second time, slowly, the name at the bottom."],
     [["Elias", "...Ines."]],
     ["He packed one bag."],
@@ -34,7 +34,7 @@ const SCENES = [
 
   { id: "P2", img: "/locations/crossing.png", pages: [
     ["The ferry never came. A fisherman took them instead."],
-    [["Tobias", "Tobias. The new keeper. I'm, um. I've read everything about Lantern Isle, Technician. All forty pages."],
+    [["Tobias", "Tobias. The new keeper. I'm, um. I've read everything about Lantern Isle, Lineman. All forty pages."],
      ["Elias", "Then you know more than me."], ["Tobias", "...I don't think that's true, sir."]],
     [["Bram", "Ferry's been late every week this month. Schedule says one thing, boat does another."],
      ["Elias", "Has that always happened?"], ["Bram", "Never. Not in thirty years."]],
@@ -83,7 +83,7 @@ export const STORY2_OPENING = [
   { id: "P0.3", img: "/locations/relay_hall.png", pages: [
     ["DAY 2,191", "06:00. Wake.", "06:20. Coat. Shirt. Tie. Armband.", "06:40. Tram. Scan."],
     ["07:00. Relay Hall 7. Forty faults in the queue.", "Fix them. Don't read what passes through."],
-    [["Supervisor", "Technician. Your fault rate is excellent. Your curiosity rate is also noted."], ["Elias", "Yes, supervisor."]],
+    [["Supervisor", "Lineman. Your fault rate is excellent. Your curiosity rate is also noted."], ["Elias", "Yes, supervisor."]],
     ["19:00. Scan. Tram.", "19:40. Soup. Sleep."],
     ["DAY 2,192", "Wake. Coat. Tram. Scan. Faults. Don't read. Scan. Soup. Sleep."],
     ["DAY 2,193", "Wake. Scan. Work. Scan. Sleep."],
