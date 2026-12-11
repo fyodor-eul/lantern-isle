@@ -10,6 +10,7 @@ The story itself is in [story.md](story.md); the whole flow with commands, setup
   - [x] Opening, the drill, the journey, Saltgate, the crossing, Chapters 1–6, finale, epilogue (story.md)
   - [ ] Revise the chapters with the decisions below (triage, troubleshooting reports, physical tasks)
     - [x] Chapter 1: the case file opens; triage (`find / -mtime -1`, the ferry log at 03:05); `cp -p`
+    - [x] Chapter 2: the first troubleshooting section (problem · what was wrong · evidence · fix · finding); "columns, not contents"; Rowan's date kept off the case
   - [ ] Story 2 outline
 - **Phase 2: game flow** with stand-in puzzles.
   - [x] Day Shift (Relay Hall 7: the relay floor, the lunch queue, the manifest desk) → letter → journey → Saltgate → crossing

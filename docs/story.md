@@ -1051,7 +1051,40 @@ the full case, and a name in it.)*
 
 **Tools:** `wc`, `cut`, `sort`, `uniq -c`, `tr`, `sed -E`, `awk` (fields, `NF`, `!seen[$0]++`, sums), pipes
 
-**Chapter summary:** Marta's order system is scrambled, and she keeps baking the wrong bread. Her order file is huge (about 5,000 rows) and a mess: shouting names, stray spaces, three date formats, and every rye order sent twice. Far too big to fix by hand. Elias cleans it with commands, and only once it's clean does the truth show: people want sourdough, not rye, and one line doesn't fit at all. Hidden in the orders: 40 loaves of sourdough for a customer called `nobody`, a test to see whether anyone is watching Mabel. Marta also mentions when Rowan arrived on the island, which will matter later.
+**Chapter summary:** Marta's order system is scrambled, and she keeps baking the wrong bread. Her order file is huge (about 5,000 rows) and a mess: shouting names, stray spaces, three date formats, and every rye order sent twice. Far too big to fix by hand. Elias cleans it with commands, and only once it's clean does the truth show: people want sourdough, not rye, and one line doesn't fit at all. Hidden in the orders: 40 loaves of sourdough for a customer called `nobody`, typed by hand at 03:04, a test to see whether anyone is watching Mabel. Marta also mentions when Rowan arrived on the island. Elias doesn't put that on the case.
+
+**What's new in this chapter (December decisions):**
+- **The case's first troubleshooting section.** Chapter 1 added *findings*. Chapter 2 is a fault in someone's
+  system, so its section has the troubleshooting shape that Chapters 4 and 6 will repeat: **the problem as
+  reported · what was wrong · the evidence · the fix**, then **a finding** for the investigation (the order from
+  `nobody`).
+- **Not every puzzle is a case line.** Marta's takings and her baking list are hers, not Brightline's: those
+  puzzles are solved and thanked for, but they don't go on the case. The player learns what the case is *for*.
+- **The callback to the shift.** At the first look at the file, Elias: *"Same as the morning manifests. Columns,
+  not contents."* The shift taught him to tidy the columns and never read what's in them. Here he does both:
+  2.1 to 2.8 are columns; 2.9 is the first time he reads a line *for what it says*, and that's where the clue is.
+- **Gentle first.** The manifest desk was a day and a journey ago: the first puzzles are the simplest moves
+  (`wc -l`, `cut`, `sort -u`) before `sed -E` and `awk` arrays come back.
+- **What he leaves off.** Rowan's arrival date (12 March, the number of the report) goes on neither the case nor
+  his notebook. *"He didn't write it down. He didn't need to."* The first thing Elias knows that Brightline doesn't.
+  (Story 2 comes back to it: he knew all along.)
+
+## The case file: Chapter 2's section
+
+Added below *Findings — Chapter 1* when the chapter opens (empty lines, filled as each one is confirmed):
+
+> **Fault — Chapter 2: the bakery's orders**
+>
+> | Line | Filled by | Reads |
+> |---|---|---|
+> | Problem as reported | (when Marta explains, 2.2) | Bakery baking to the wrong orders. Orders arrive from MABEL "jumbled". |
+> | Orders in the file | 2.1 | the count (header excluded) |
+> | What was wrong | 2.3 + 2.4 | names in mixed case with stray spaces; dates in three formats |
+> | Evidence | 2.5 | every rye order received twice: the count of duplicate lines removed. Not the baker's error. |
+> | The fix | 2.5 | `~/bakery/orders_clean.csv`: one name style, one date format, no duplicates. Best seller: sourdough, not rye. |
+> | Finding | 2.9 | one order not in the file's format: `nobody`, 40 sourdough, typed by hand at 03:04 |
+>
+> *(Not on the case: 2.7, the takings; 2.8, tomorrow's list. Marta's business.)*
 
 ## Scene 2.1: Morning in town
 
@@ -1069,7 +1102,7 @@ the full case, and a name in it.)*
 
 **Setting:** The bakery. Ovens glowing, shelves half empty, a pile of the wrong bread by the door. Marta, flour on her face, glaring at the order terminal.
 
-**Summary:** Marta explains the problem: the orders come out jumbled. Elias offers to help.
+**Summary:** Marta explains the problem: the orders come out jumbled. Elias offers to help, and opens a new section of the case.
 
 **Script:**
 
@@ -1079,6 +1112,10 @@ the full case, and a name in it.)*
 > **Marta:** "The orders come off Mabel all jumbled. Names in capitals, names in small letters, spaces everywhere. I can't make head or tail of it."
 > **Elias:** "May I?"
 > **Marta:** "Please. Ines used to do it. She was so quick with that thing."
+
+> *Case: a new section, **Fault — Chapter 2**. First line filled: **Problem as reported** — bakery baking to the
+> wrong orders; orders arrive from MABEL "jumbled".*
+> **Marta:** "Are you writing me down? Write that the rye wasn't my idea."
 
 ## Scene 2.3: Sorting the orders
 
@@ -1092,10 +1129,16 @@ It's broken in every way a real export gets broken: names in random case with st
 
 **Script:**
 
+> *Rows and rows. Date, time, customer, bread, how many, how much.*
+> **Elias:** "Same as the morning manifests. Columns, not contents."
+> **Marta:** "Is that a no?"
+> **Elias:** "It's a yes."
+
 > **Puzzle 2.1**
 > **Marta:** "First things first, how many orders came in?"
 > **Task:** Count the orders (not the header line).
 > **Solved:** **Marta:** "That many? No wonder I'm tired."
+> *Case line filled: **Orders in the file**.*
 
 > **Puzzle 2.2**
 > **Marta:** "And what kinds of bread are people even asking for?"
@@ -1111,6 +1154,7 @@ It's broken in every way a real export gets broken: names in random case with st
 > **Marta:** "And the dates! Some with dots, some with slashes. I don't know what day it is."
 > **Task:** Change every date in `orders_clean.csv` to `YYYY-MM-DD`.
 > **Solved:** **Marta:** "One kind of date. Like a civilised island."
+> *Case line filled: **What was wrong** — names in mixed case, stray spaces; dates in three formats.*
 
 > **Puzzle 2.5**
 > **Marta:** "Some of these look the same. Twice. Am I seeing double?"
@@ -1118,16 +1162,20 @@ It's broken in every way a real export gets broken: names in random case with st
 > **Solved:** *Over four hundred lines disappeared. Nearly all of them rye.*
 > **Marta:** "So THAT'S why I baked forty rye! Mabel was saying everything twice."
 > *Not Mabel, he thought. Something else on the line, getting in her way.*
+> *Case lines filled: **Evidence** — every rye order received twice; **The fix** — `orders_clean.csv`.*
 
 > **Puzzle 2.6**
 > **Marta:** "Now. What sells best? Be honest."
 > **Task:** Which bread is ordered most (by total quantity)?
 > **Solved:** **Marta:** "Sourdough! I knew it. Rye is dead to me."
+> *(The fix line adds: best seller sourdough, not rye.)*
 
 > **Puzzle 2.7**
 > **Marta:** "And what did all that bread earn me? Don't tell me it's sad."
 > **Task:** Total the week's takings (quantity × price).
 > **Solved:** **Marta:** "Not sad at all! I'm buying new flour. The good flour."
+> **Marta:** "That's not going in your little form, is it?"
+> **Elias:** "No. That's yours."
 
 > **Puzzle 2.8**
 > **Marta:** "Could you make me a list for tomorrow? How many of each, biggest first?"
@@ -1136,14 +1184,16 @@ It's broken in every way a real export gets broken: names in random case with st
 
 > **Puzzle 2.9**
 > *One thing still bothered him. A few lines had refused to be cleaned.*
+> *Columns, not contents. He read them anyway.*
 > **Task:** Find the lines that don't have six fields.
 > **Solved:** *Every one of them was the same order, written by hand in a hurry. Semicolons instead of commas. Forty sourdough. Customer: `nobody`.*
+> *Case line filled: **Finding** — one order not in the file's format: `nobody`, 40 sourdough, typed by hand at 03:04.*
 
 ## Scene 2.4: The order from nobody
 
 **Setting:** Elias scrolling the cleaned list. One line stands out.
 
-**Summary:** The clue from puzzle 2.9: a bulk order under a fake name, typed by hand at 3:04 in the morning to test whether anyone is watching Mabel. It survived every clean-up because it was never in the right format to begin with. And Marta mentions when Rowan arrived.
+**Summary:** The clue from puzzle 2.9: a bulk order under a fake name, typed by hand at 3:04 in the morning to test whether anyone is watching Mabel. It survived every clean-up because it was never in the right format to begin with. And Marta mentions when Rowan arrived, which Elias keeps to himself.
 
 **Script:**
 
@@ -1157,15 +1207,25 @@ It's broken in every way a real export gets broken: names in random case with st
 > **Elias:** "Since?"
 > **Marta:** "Oh, nothing. Since the spring ferry, I mean. Lots of new faces that day. The Brightline men. That nice Rowan boy, he came over the same day. March the twelfth, I remember, because it was my birthday and nobody bought cake."
 
+> *The twelfth of March. 0312.*
 > *Elias didn't write it down. He didn't need to.*
+
+*(Design: this is the one beat in the chapter that writes nothing: no case line, no notebook line, no "Noted."
+The player sees the number and the empty case side by side.)*
 
 ## Scene 2.5: A gift
 
 **Setting:** Evening, the lighthouse. On the small table, beside where the note was, a fresh loaf wrapped in cloth.
 
-**Summary:** Chapter close. A cozy moment; Marta's gift appears in the room.
+**Summary:** Chapter close. The section goes to the Ministry, which only wants one line of it. A cozy moment; Marta's gift appears in the room.
 
 **Script:**
+
+> *His phone: BRIGHTLINE · 7-L/0312: STATUS?*
+> *[Send: FAULT — CHAPTER 2]*
+> *RECEIVED. BAKERY: CIVILIAN MATTER. FLAGGED: ORDER 'NOBODY', 03:04. CONTINUE. ALWAYS ON.*
+
+> *Six lines about bread. They'd read one.*
 
 > *There was a loaf on his table when he got back. A note tucked under the string: "For the mystery man. Eat it. — M."*
 
@@ -1178,17 +1238,26 @@ It's broken in every way a real export gets broken: names in random case with st
 
 `orders.csv` is generated by `setup.sh` (about 5,000 rows), so it can't be fixed by hand. File checks test properties of the result (no capitals, one date format, no duplicate lines, header still first), not one exact file, so any correct method passes.
 
-| # | Task | Answer / check | Lesson |
-|---|---|---|---|
-| 2.1 | Count the orders. | the count | `tail -n +2`, `wc -l` |
-| 2.2 | List the bread types. | number of distinct breads | `cut -d, -f4`, `sort -u` |
-| 2.3 | Trim spaces, lowercase names → `orders_clean.csv`. | no capitals or stray spaces in names; header kept | `sed`, `tr`, `awk` with `OFS` |
-| 2.4 | All dates to `YYYY-MM-DD`. | no `/` or `.` dates left | `sed -E` capture groups |
-| 2.5 | Remove duplicate orders, keep the header. | no repeated lines; header first | `awk '!seen[$0]++'` |
-| 2.6 | Best seller by quantity. | `sourdough` (before 2.5 it looks like rye) | `awk` arrays, `sort -rn` |
-| 2.7 | Week's takings. | the total | `awk '{t += $5*$6} END {print t}'` |
-| 2.8 | Tomorrow's list → `~/bakery/tomorrow.txt`. | file contents | pipelines |
-| 2.9 | Lines without six fields. | `nobody` | `awk -F, 'NF != 6'` |
+| # | Task | Answer / check | Lesson | Case line |
+|---|---|---|---|---|
+| 2.1 | Count the orders. | the count | `tail -n +2`, `wc -l` | Orders in the file |
+| 2.2 | List the bread types. | number of distinct breads | `cut -d, -f4`, `sort -u` | |
+| 2.3 | Trim spaces, lowercase names → `orders_clean.csv`. | no capitals or stray spaces in names; header kept | `sed`, `tr`, `awk` with `OFS` | |
+| 2.4 | All dates to `YYYY-MM-DD`. | no `/` or `.` dates left | `sed -E` capture groups | What was wrong |
+| 2.5 | Remove duplicate orders, keep the header. | no repeated lines; header first | `awk '!seen[$0]++'` | Evidence · The fix |
+| 2.6 | Best seller by quantity. | `sourdough` (before 2.5 it looks like rye) | `awk` arrays, `sort -rn` | (adds to The fix) |
+| 2.7 | Week's takings. | the total | `awk '{t += $5*$6} END {print t}'` | — Marta's |
+| 2.8 | Tomorrow's list → `~/bakery/tomorrow.txt`. | file contents | pipelines | — Marta's |
+| 2.9 | Lines without six fields. | `nobody` | `awk -F, 'NF != 6'` | Finding |
+
+**Setup notes (for when it's built):**
+- `orders.csv` is generated in the VM by a small script (like Chapter 1's), from a fixed seed so the answers are the
+  same every time: the order count, the number of breads, the duplicate count and the takings are worked out once and
+  written into the puzzles.
+- The `nobody` lines: three or four of them, semicolon-separated, `03:04` in the time field, dated this week.
+- Everything else dated this week too (the file is "the week's orders").
+- Where Elias works: the bakery's counter terminal is a window onto Mabel; the files are in his home folder
+  (`~/bakery/`), so the same terminal and the same machine as Chapter 1.
 
 ---
 

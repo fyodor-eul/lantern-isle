@@ -37,8 +37,44 @@ window.addEventListener("keydown", (e) => {
 
 const { emulator, term, activity, BUILD } = startLinux();
 const checker = createChecker(emulator);
+// Phones: the emulated machine and the game share one tab, and the machine running flat out is what made walking
+// stutter. So on a phone she gives way to him:
+//   - while Elias is walking (and her terminal is closed) she waits, or, if she's in the middle of starting up or
+//     taking files, she works one moment in three, so the walk stays smooth and she still gets there;
+//   - when nobody needs her (terminal closed, nothing to do for a few seconds) she naps.
+// Any hidden test (checker.run) or opening the terminal wakes her. She keeps everything; only her clock pauses.
+if (MOBILE && !BUILD) {
+  let lastNeed = performance.now(), booted = false, inflight = 0, lastX = null, movedAt = 0, tick = 0;
+  const termOpen = () => !document.getElementById("terminal-panel")?.classList.contains("hidden");
+  const setRunning = (on) => {
+    try {
+      if (on && !emulator.is_running()) emulator.run()?.catch?.(() => {});
+      else if (!on && emulator.is_running()) emulator.stop()?.catch?.(() => {});
+    } catch { /* not loaded yet */ }
+  };
+  const run0 = checker.run;
+  checker.run = (cmd, ms) => {
+    lastNeed = performance.now(); inflight++;
+    return run0(cmd, ms).then((ok) => { inflight--; lastNeed = performance.now(); if (ok) booted = true; return ok; });
+  };
+  const probe = setInterval(() => { if (booted) clearInterval(probe); else if (!inflight && emulator.booted) checker.run("true", 4000); }, 5000);  // up yet?
+  setInterval(() => {
+    if (!emulator.booted) return;
+    const p = window.game?.scene?.getScene?.("room")?.player, now = performance.now();
+    if (p) { if (lastX !== null && Math.abs(p.x - lastX) > 0.3) movedAt = now; lastX = p.x; }
+    const walking = now - movedAt < 250;
+    const working = !booted || inflight > 0 || now - lastNeed < 4000;      // starting up, or a job on her line
+    let want;
+    if (termOpen()) want = true;
+    else if (walking) want = working && tick % 3 === 0;                   // he's walking: she gives way
+    else want = working;                                                   // standing still: she works, or naps
+    tick++;
+    setRunning(want);
+  }, 100);
+}
 if (BUILD) import("./simkit.js").then((m) => m.setupSimkit(checker));   // build mode: installSim() in the console
 const ui = createUI(term);
+{ const open0 = ui.openTerminal; ui.openTerminal = (...a) => { emulator.boot(); return open0(...a); }; }   // Elias boots Mabel up: [I] at a terminal
 ui.onSpeak = (name) => { try { room().markSpeaker(name); } catch { /* no room yet */ } };   // a marker over whoever is talking
 setupTouch({ term, emulator, ui });            // phones: controls under the picture (does nothing on desktop)
 // laptops: the side panel (left) and the bottom panel are always open; the bottom panel shows Inventory or, while
@@ -64,7 +100,7 @@ setupDrawer({
     return caseOpen() ? { id: "report", label: "Case", el: caseForm.el } : null;   // the island: Case 7-L/0312
   },
   paperTab,                                                    // the newspaper, a notebook, a note, a form: a tab of their own
-  phoneReply: () => replyConfirm(),                            // the Phone tab: Reply to the message that's waiting
+  phoneReply: () => { if (!document.body.classList.contains("booting")) replyConfirm(); },                            // the Phone tab: Reply to the message that's waiting
 });
 setPaperHost(() => showTab("paper"));
 // laptops: docked like VS Code (style.css). The right sidebar is the Orders | Notes drawer; the bottom panel has two
@@ -649,6 +685,12 @@ function onInteract(name, room = "lighthouse") {
     if (name === "desk") openCaseTerminal();
     if (name === "table") readInesNote();
     if (name === "mabel") ui.openDialog({ name: "Mabel", message: mabelLine() });
+    // upstairs: the keeper's quarters
+    if (name === "cot") say([["", "Tobias's cot. The blanket folded with regulation corners. A regulations booklet on top, bookmarked."]]);
+    if (name === "porthole") say([["", progress.step >= 6
+      ? "The sea, black. Up on the cliff, the weather station's shape. No light. Not yet."
+      : "The sea, black, all the way to Saltgate. Up on the cliff, a dark shape: the weather station."]]);
+    if (name === "hatch") say([["", "The hatch to the lamp room. Bolted from this side. The lamp hasn't turned in months."]]);
     return;
   }
   if (room === "training") return trainingInteract(name);
@@ -813,25 +855,24 @@ const relayForm = makeShiftForm(RELAY);
 const manifestForm = makeShiftForm(MANIFEST_SHIFT);
 const activeForm = () => (relayForm.active() ? relayForm : manifestForm.active() ? manifestForm : null);
 
-// shell commands that write files through the hidden shell, a short piece at a time
-const fileCmds = (files) => Object.entries(files).flatMap(([path, text]) => {
-  const out = [`: > ${path}`];
-  let batch = [];
-  const flush = () => { if (batch.length) out.push(`printf '%s\\n' ${batch.map(sq).join(" ")} >> ${path}`); batch = []; };
-  for (const line of text.replace(/\n$/, "").split("\n")) {
-    if (batch.join(" ").length + line.length > 120) flush();
-    if (line.length > 100) {                                         // a long line: in pieces, the newline last
-      flush();
-      for (let i = 0; i < line.length; i += 90) out.push(`printf '%s' ${sq(line.slice(i, i + 90))} >> ${path}`);
-      out.push(`echo >> ${path}`);
-      continue;
-    }
-    batch.push(line);
-  }
-  flush();
-  return out;
-});
-
+// The same files, much faster: all of them in one small shell script (each file a heredoc), gzipped, sent as
+// base64 a piece at a time, then unpacked and run in one go. Far fewer round trips through the hidden shell (each
+// one is slow on a phone, where the machine runs slower). Falls back to plain base64 without CompressionStream.
+const HEREDOC = "__QH_EOF__";
+const b64 = (bytes) => { let t = ""; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(t); };
+async function packCmds(files, tmp = "/tmp/.qh") {
+  const script = Object.entries(files).map(([path, text]) => text === "" ? `: > ${path}`
+    : `cat > ${path} <<'${HEREDOC}'\n${text.replace(/\n$/, "")}\n${HEREDOC}`).join("\n") + "\n";
+  let data, unz = "";
+  try {
+    const gz = await new Response(new Blob([script]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    data = b64(new Uint8Array(gz)); unz = " | gunzip";
+  } catch { data = b64(new TextEncoder().encode(script)); }
+  const cmds = [`: > ${tmp}.b64`];
+  for (let i = 0; i < data.length; i += 150) cmds.push(`printf '%s' '${data.slice(i, i + 150)}' >> ${tmp}.b64`);
+  cmds.push(`base64 -d ${tmp}.b64${unz} > ${tmp}.sh && sh ${tmp}.sh; r=$?; rm -f ${tmp}.b64 ${tmp}.sh; [ $r -eq 0 ]`);
+  return cmds;
+}
 // progress(done, total) is called as the pieces go in (for the loading bar on the terminal)
 async function installShift(S, progress = () => {}) {
   if (shiftReady[S.key]) { progress(1, 1); return true; }
@@ -856,7 +897,7 @@ async function installShift(S, progress = () => {}) {
       city.flags[`${S.flag}_root`] = root; saveCity();
     }
     const files = { ...S.FILES, [`${S.STATE}/q`]: S.questions(root) };
-    cmds.splice(1, 0, ...fileCmds(files));
+    cmds.splice(1, 0, ...(await packCmds(files)));
     if (root === "sudo")
       cmds.push(`u=$(ls /home | head -n 1); [ -n "$u" ] && echo "$u ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/drill && chmod 440 /etc/sudoers.d/drill; true`);
     else if (root === "su")
@@ -885,25 +926,32 @@ const termLoad = (() => {
   };
 })();
 async function openShiftTerminal(S) {
-  ui.openTerminal();
-  if (BUILD) { termLoad.hide(); return; }       // build mode: the plain terminal (no shift files in the image)
-  if (activeForm()) showTab("report");                          // the shift log beside the terminal
-  if (shiftReady[S.key]) { termLoad.hide(); return; }
-  termLoad.show();
-  for (let attempt = 0; attempt < 8; attempt++) {
-    if (await installShift(S, (d, t) => termLoad.set(d / t))) {
-      termLoad.set(1, "Ready.");
-      setTimeout(() => {
-        termLoad.hide();
-        if (!shiftShown[S.key]) { shiftShown[S.key] = true; emulator.serial0_send(`clear; ${S.CMD}\n`); }
-      }, 350);
-      return;
-    }
-    termLoad.set(0, "The machine is still starting...");                 // booting: wait and try again
-    await new Promise((r) => setTimeout(r, 2500));
+  if (BUILD || shiftReady[S.key]) {
+    ui.openTerminal();
+    if (activeForm()) showTab("report");                        // the shift log beside the terminal
+    termLoad.hide();
+    if (!BUILD && !shiftShown[S.key]) { shiftShown[S.key] = true; emulator.serial0_send(`clear; ${S.CMD}\n`); }
+    return;
   }
-  termLoad.set(0, "No answer from the bench machine. Close the terminal ([Esc]) and try again.");
+  emulator.boot();                                              // the first [I]: the machine starts
+  if (waiting) return;                                          // already on its way
+  let prog = 0;
+  waiting = { name: "The bench machine", prog: () => (prog > 0 ? 0.3 + 0.7 * prog : 0.3 * restoreProg), ready: () => !!shiftReady[S.key] };
+  for (let attempt = 0; attempt < 60 && !shiftReady[S.key]; attempt++) {
+    if (await installShift(S, (d, t) => (prog = d / t))) break;
+    await new Promise((r) => setTimeout(r, 2500));               // still starting: try again
+  }
 }
+// Don't wait for him to sit down: as soon as he's in a room whose terminal needs files (and the machine is up),
+// they go on in the background. By the time he's read the note, or walked to the bench, it's usually done, and the
+// terminal opens straight away. (The loading bar only shows if he gets there first.)
+setInterval(() => {
+  if (BUILD || !emulator.booted) return;                    // not before he's booted her up himself
+  const r = room()?.roomKey;
+  if (["saltgate", "crossing", "island"].includes(phase) && !ch1Ready && !ch1Installing) installCh1();
+  for (const [form, S] of [[relayForm, RELAY], [manifestForm, MANIFEST_SHIFT]])
+    if (form.active() && !shiftReady[S.key] && !shiftInstalling[S.key]) installShift(S);
+}, 3000);
 // --- Chapter 1: the case file -----------------------------------------------------------------------------------
 // Case 7-L/0312 opens when he reads Ines's note on the table, and stays in the Report tab (the shift log's paper
 // form, now the island's). One line per finding (puzzles/chapter1.json): the current line asks (an answer he writes
@@ -911,42 +959,84 @@ async function openShiftTerminal(S) {
 // progress.step counts the lines done. Ines's files go onto Mabel when he first sits at the desk (case1.js).
 const caseOpen = () => !!(progress.introSeen && city.flags.case1);
 let ch1Ready = false, ch1Installing = null;
+let ch1Prog = 0;                                         // how far the background install has got (0..1)
 async function installCh1(bar = () => {}) {
   if (ch1Ready) { bar(1, 1); return true; }
   if (ch1Installing) return ch1Installing;
-  const cmds = [`rm -rf ${CH1_DIR}; mkdir -p ${CH1_DIR}`, ...fileCmds({ [`${CH1_DIR}/setup.sh`]: CH1_SETUP }),
-    `sh ${CH1_DIR}/setup.sh ${progress.step || 0}; r=$?; rm -rf ${CH1_DIR}; [ $r -eq 0 ]`];
   ch1Installing = (async () => {
     if (!(await checker.run("true", 6000))) return false;              // still booting
+    // the files go over in pieces; then the setup script runs in the background (on a phone the emulated machine is
+    // slow, and a script that outlives one command's timeout was being started again and again: "loading forever").
+    // We look every second for the file it leaves when it's done.
+    const DONE = "/tmp/.ch1.done";
+    const cmds = [`rm -rf ${CH1_DIR} ${DONE}; mkdir -p ${CH1_DIR}`, ...(await packCmds({ [`${CH1_DIR}/setup.sh`]: CH1_SETUP })),
+      `(sh ${CH1_DIR}/setup.sh ${progress.step || 0} > /tmp/.ch1.log 2>&1; echo $? > ${DONE}; rm -rf ${CH1_DIR}) &`];
+    const steps = cmds.length + 1;
     for (let k = 0; k < cmds.length; k++) {
-      if (!(await checker.run(cmds[k], 8000))) return false;
-      bar(k + 1, cmds.length);
+      if (!(await checker.run(cmds[k], 15000))) return false;
+      ch1Prog = (k + 1) / steps;
+      bar(k + 1, steps);
     }
-    return (ch1Ready = true);
+    for (let waited = 0; ; waited++) {
+      if (await checker.run(`[ -f ${DONE} ]`, 15000)) break;
+      if (waited > 180) return false;                                  // three minutes: give up, try again later
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    if (!(await checker.run(`[ "$(cat ${DONE})" = 0 ]`, 15000))) return false;
+    ch1Prog = 1; bar(steps, steps);
+    ch1Ready = true;
+    return true;
   })();
   const ok = await ch1Installing;
   ch1Installing = null;
   return ok;
 }
+// [I] at a terminal before its machine is ready: no terminal, only the floating sign (who's waking, how far).
+// When it's ready the sign turns green and says to press [I] again.
+let waiting = null;                                     // { name, prog(), ready() } while he waits for a machine
 async function openCaseTerminal() {
-  ui.openTerminal();
-  if (BUILD) { termLoad.hide(); return; }
-  if (caseOpen()) showTab("report");                              // the case beside the terminal
-  if (ch1Ready) { termLoad.hide(); return; }
-  termLoad.show("Connecting to Mabel");
-  for (let attempt = 0; attempt < 8; attempt++) {
-    if (await installCh1((d, t) => termLoad.set(d / t))) {
-      termLoad.set(1, "Ready.");
-      setTimeout(() => termLoad.hide(), 350);
-      return;
-    }
-    termLoad.set(0, "Mabel is still starting...");
-    await new Promise((r) => setTimeout(r, 2500));
+  if (BUILD || ch1Ready) {
+    ui.openTerminal();
+    if (caseOpen()) showTab("report");                            // the case beside the terminal
+    termLoad.hide();
+    return;
   }
-  termLoad.set(0, "No answer from Mabel. Close the terminal ([Esc]) and try again.");
+  emulator.boot();                                                // Elias boots her up
+  waiting = { name: "Mabel", prog: () => (ch1Prog > 0 ? 0.3 + 0.7 * ch1Prog : 0.3 * restoreProg), ready: () => ch1Ready };
+  if (!ch1Installing) installCh1();
 }
+// Mabel waking up: a small floating sign at the top of the screen, over the game or the terminal, never in the way.
+// An amber dot that pulses, the words, a thin bar; when she's ready it turns green for a moment and goes.
+let restoreProg = 0;                                     // her saved machine arriving (0..1), when booted
+emulator.add_listener("download-progress", (e) => {
+  if (/state/.test(e.file_name || "")) restoreProg = e.lengthComputable && e.total ? e.loaded / e.total : Math.min(0.95, restoreProg + 0.01);
+});
+const mabelSign = (() => {
+  const el = document.createElement("div");
+  el.id = "mabelsign";
+  el.innerHTML = `<i></i><span></span><b><u></u></b>`;
+  document.body.appendChild(el);
+  const txt = el.querySelector("span"), bar = el.querySelector("u");
+  let hideAt = 0;
+  setInterval(() => {
+    if (document.body.classList.contains("booting")) return;    // the loading screen says it all
+    if (waiting && !waiting.ready()) {
+      const f = Math.max(0, Math.min(1, waiting.prog()));
+      el.className = "on";
+      txt.textContent = `${waiting.name} is waking up · ${Math.round(f * 100)}%`;
+      bar.style.width = `${Math.round(f * 100)}%`;
+    } else if (waiting) {
+      el.className = "on ready"; bar.style.width = "100%";
+      txt.textContent = `${waiting.name} is ready · ${MOBILE ? "tap I" : "press I"}`;
+      waiting = null; hideAt = Date.now() + 3500;
+    } else if (hideAt && (Date.now() > hideAt || !document.getElementById("terminal-panel").classList.contains("hidden"))) {
+      el.className = ""; hideAt = 0;                            // gone after a while, or as soon as he opens the terminal
+    }
+  }, 300);
+  return el;
+})();
 const INES_NOTE = "To the next keeper,\n\nMabel isn't broken. She's being used.\n\nI've reported it. They'll send someone. " +
-  "Everything I found is where a keeper would look first: home.\n\nBe kind to her. Be careful.\n— I.";
+  "Everything I found is where a keeper would look first: home.\n\nBe kind to her. Be careful.";   // (the sheet signs it: — I.)
 function readInesNote() {
   if (caseOpen()) return say([["", "Her note. \"Be kind to her. Be careful.\""]]);
   ui.noteText(INES_NOTE, () => say([
@@ -963,6 +1053,7 @@ function readInesNote() {
     room().toast("Case 7-L/0312: the Report tab. Mabel's terminal: the desk.");
   }));
 }
+const loadingUp = () => document.body.classList.contains("booting");   // the loading screen is still up
 const caseForm = (() => {
   const paper = document.createElement("div");
   paper.className = "rp-paper rp-case";
@@ -1000,6 +1091,7 @@ const caseForm = (() => {
   setInterval(async () => {
     const n = step(), p = chapter1[n];
     if (polling || busy || !caseOpen() || !ch1Ready || !p || p.type !== "state") return;
+    if (MOBILE && !emulator.is_running()) return;                       // she's napping (phone): nothing can have changed
     polling = true;
     const ok = await checker.run(p.check, 3000).catch(() => false);
     if (!ok && p.near && nearShown !== n && (await checker.run(p.near, 3000).catch(() => false))) {
@@ -1044,7 +1136,7 @@ const caseForm = (() => {
       const state = i < n ? "ok" : i === n ? "now" : "todo";
       const now = i === n && !busy;
       const line = i < n ? `<span class="rp-ink">${esc(p.found)}</span>`
-        : now && p.type === "answer" ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(p.ph || "")}">`
+        : now && p.type === "answer" ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(p.ph || "")}"><span class="rp-wait">Answers open after loading</span>`
         : now ? `<span class="rp-wait">Do it in the terminal. This line fills itself.</span>`
         : `<span class="rp-wait">— not yet established —</span>`;
       html += `<li class="${state} ${p.type === "answer" ? "answer" : "action"}"><div class="rp-q">${esc(p.label)} <span class="rp-how">(${esc(p.how)})</span></div>` +
@@ -1066,11 +1158,11 @@ const caseForm = (() => {
     if (input) {
       input.addEventListener("keydown", (e) => {
         e.stopPropagation();
-        if (e.key === "Enter") { e.preventDefault(); enter(input); }
+        if (e.key === "Enter") { e.preventDefault(); if (!loadingUp()) enter(input); }   // answers wait for the loading
         else if (e.key === "Escape") { e.preventDefault(); input.blur(); }
       });
       input.addEventListener("input", () => input.classList.remove("bad"));
-      if (hadFocus) input.focus({ preventScroll: true });
+      if (hadFocus && !loadingUp()) input.focus({ preventScroll: true });
     }
     paper.querySelector(".rp-hintbtn")?.addEventListener("click", () => {
       const v = paper.querySelector(".rp-in")?.value || "";
@@ -1308,9 +1400,73 @@ window.jump = (name, { fresh = false } = {}) => {
   else localStorage.setItem(SAVE_KEY, JSON.stringify({ step: 0, introSeen: false, ...save }));
   location.reload();
 };
+// --- the loading screen ---------------------------------------------------------------------------------------
+// The heavy things all happen here, before he can move: the room's pictures and sounds, then Mabel's machine (her
+// saved state arriving, her starting up, and on the island Ines's files going onto her), then a moment for the frames
+// to settle. So once the screen fades, walking is smooth and her terminal answers at once. If she takes too long, he
+// goes in anyway and she catches up in the background (the floating sign shows it when he presses [I]).
+if (!BUILD && !new URLSearchParams(location.search).has("jump")) {
+  const scr = document.createElement("div");
+  scr.id = "bootscreen";
+  scr.innerHTML = `<div class="bs-title">QUIET HOURS</div><div class="bs-sub">Lantern Isle · Department 7-L</div>` +
+    `<div class="bs-bar"><u></u></div><div class="bs-step">Loading the world</div><div class="bs-fine">Always on.</div>`;
+  // someone coming back: the screen covers only the game picture, and the panel (Tasks, Notes, Profile, Phone, the
+  // Case) stays readable while Mabel loads. Anything that acts (answers, replies) waits until it's gone.
+  if (progress.introSeen || (progress.phase && progress.phase !== "intro")) scr.classList.add("strip");
+  document.body.appendChild(scr);
+  document.body.classList.add("booting");
+  const bar = scr.querySelector("u"), step = scr.querySelector(".bs-step");
+  const show = (frac, text) => { bar.style.width = `${Math.round(Math.min(1, frac) * 100)}%`; if (text) step.textContent = text; };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const t0 = performance.now(), late = () => performance.now() - t0 > 150000;
+  (async () => {
+    // 1. the room's pictures and sounds
+    for (;;) {
+      const sc = game.scene.getScene("room");
+      if (sc?.sys?.isActive() && !sc.load.isLoading()) break;
+      show(0.02 + 0.1 * (sc?.load?.progress || 0));
+      await sleep(100);
+      if (performance.now() - t0 > 30000) break;
+    }
+    // 2. Mabel: her saved machine arriving, then her answering on her hidden line
+    emulator.boot();
+    while (!late()) {
+      show(0.12 + 0.5 * restoreProg, restoreProg > 0 && restoreProg < 1 ? `Restoring Mabel · ${Math.round(restoreProg * 100)}%` : "Waking Mabel");
+      if (await checker.run("true", 4000).catch(() => false)) break;
+      await sleep(1000);
+    }
+    // 3. on the island: Ines's files, before he can reach the desk
+    if (!late() && phase === "island" && !ch1Ready) {
+      step.textContent = "Setting up Mabel's files";
+      while (!ch1Ready && !late()) {
+        if (!ch1Installing) installCh1();
+        show(0.65 + 0.25 * ch1Prog);
+        await sleep(400);
+      }
+    }
+    // 4. a moment for the frames to settle (20 quick ones in a row, or 4 s at most)
+    step.textContent = late() ? "Mabel will catch up in the background" : "Settling in";
+    await new Promise((done) => {
+      let last = performance.now(), calm = 0;
+      const t1 = last;
+      const tick = (now) => {
+        calm = now - last < 34 ? calm + 1 : 0; last = now;
+        show(0.9 + 0.1 * Math.min(1, calm / 20));
+        if (calm >= 20 || now - t1 > 4000) return done();
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    show(1, "Ready");
+    setTimeout(() => { scr.classList.add("gone"); document.body.classList.remove("booting"); }, 300);
+    setTimeout(() => scr.remove(), 1300);
+  })();
+}
+
 // goRoom("flat"), goRoom("station"), goRoom("lighthouse")...
 window.game = game;
 window.goRoom = (room) => game.scene.getScene("room").goTo({ to: room });
+window.term = term;                                   // the terminal, for testing from the console
 window.checker = checker;                             // checker.run("shell test") from the console
 window.city = city;                                   // e.g. city.time = 7*60+9 (07:09), city.money = 100
 window.playOpening = () => { progress.phase = "intro"; progress.room = "concourse"; delete progress.city; saveProgress(); location.reload(); };

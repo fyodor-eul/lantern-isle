@@ -16,7 +16,7 @@
 //                                                         walking, set down by their feet while standing)
 
 const TOWNSFOLK = ["docker", "fisherman", "fishwife", "oldwoman_town", "sailor", "youth"];   // Saltgate
-const TYPES = ["worker", "worker_woman", "worker_oldman", "worker_oldwoman", "officer", ...TOWNSFOLK];
+const TYPES = ["worker", "worker_woman", "worker_oldman", "worker_oldwoman", "officer", "supervisor", ...TOWNSFOLK, "tobias"];
 const WORKERS = TYPES.slice(0, 4);
 const NO_UMBRELLA = new Set(["fisherman", "sailor", "youth"]);   // oilskins, a sailor's cap, a hood: they don't bother
 const VIEWS = { east: "east", se: "south-east", sw: "south-west", back: "north-east", backl: "north-west" };

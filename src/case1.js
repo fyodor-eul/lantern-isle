@@ -29,11 +29,7 @@ Be kind to her. Be careful.
 - I.
 EOF
 
-i=1
-while [ $i -le 300 ]; do
-  echo "Day $i: Checked the lamp. Oiled the gears. Mabel humming along."
-  i=$((i + 1))
-done > "$H/.ines/logbook"
+awk 'BEGIN { for (i = 1; i <= 300; i++) print "Day " i ": Checked the lamp. Oiled the gears. Mabel humming along." }' > "$H/.ines/logbook"
 cat >> "$H/.ines/logbook" <<'EOF'
 Day 301: Something is off. I moved my journal somewhere safer.
 Day 302: Not under my name. Somewhere Mabel keeps her own things.

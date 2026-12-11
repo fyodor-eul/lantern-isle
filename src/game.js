@@ -25,6 +25,9 @@ const ROOM_W = 760;            // the lighthouse is wider than the screen: the c
 // Layout, left to right: the console room (desk + Mabel) | stone partition with a door | the main room
 const DOOR_X = 346;            // centre of the doorway in the partition
 const FLOOR = 156;             // y of the floor line (where his feet are)
+// the lighthouse's stairs: a straight flight along the back wall, rising to the right, from the ground floor's
+// right end (foot) to the floor above (top). He walks them himself (stairStep).
+const STAIR = { foot: { x: 560, level: 0 }, top: { x: 690, level: 1 } };
 // The lane: he can also walk up the screen (into the room, away from us) and down it (towards us).
 // room.lane: [up, down] in px from the floor line, set to each room's painted floor. Nothing changes but where he
 // stands and who is drawn in front of whom; using things and exits still go by left/right only.
@@ -73,7 +76,7 @@ const JUMP_LIFT = [0, 0, 0, 2, 10, 12, 4, 0];
 export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false, onLit = null, paused = () => false,
                             room = "lighthouse", onRoomChange = null, onCheck = null, onGate = null, onArrive = null,
                             onUse = null, onTrigger = null, canExit = null, onCaught = null, onWatch = null, onEnter = null, onStep = null }) {
-  const busy = () => ui.isOpen() || paused() || panelOpen() || !!currentRoom?.scanning;
+  const busy = () => ui.isOpen() || paused() || panelOpen() || !!currentRoom?.scanning || document.body.classList.contains("booting");   // booting: the loading screen is up
 
   // 1-9: hold that slot (again: put it away)   F: use what he's holding.
   // A plain window listener, registered once for the whole game: Phaser's key queue could deliver a press twice.
@@ -90,13 +93,21 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     }
   });
   const ROOMS = {
-    lighthouse: { title: "Lighthouse", width: ROOM_W, spawn: 420, lantern: true },
+    // two floors, one above the other, and the camera follows him up and down the stairs:
+    //   level 0, the ground floor (the console room | partition | the main room): the lower half of the world
+    //   level 1, the keeper's quarters above it (Tobias's cot, the porthole, the hatch to the lamp): the upper half
+    lighthouse: { title: "Lighthouse", width: ROOM_W, spawn: 420, lantern: true,
+      height: 2 * VIEW_H, levels: [{ floor: FLOOR + VIEW_H }, { floor: FLOOR }],
+      stair: STAIR,
+      figures: [{ id: "tobias", tex: "fig_tobias", x: 238, level: 0, face: -1, tint: 0x8e8e8e }] },   // watching over his shoulder
     ...CITY_ROOMS,
   };
   let firstRoom = ROOMS[room] ? room : "lighthouse";
   class Room extends Phaser.Scene {
     constructor() { super("room"); }
 
+    get base() { return this.baseOf(this.level); }
+    baseOf(level = 0) { return (this.levels?.[level]?.floor ?? FLOOR) - FLOOR; }
     // data from a door: { room, x, facing }
     init(data) {
       this.roomKey = data?.room || firstRoom;
@@ -107,6 +118,12 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         if (Math.abs(this.spawnX - e.x) < 34) this.spawnX = e.x + (e.x < this.roomW / 2 ? 40 : -40);
       this.spawnFacing = data?.facing ?? 1;
       this.leaving = false;
+      // floors: one (most rooms) or several stacked (the lighthouse). level: which one he's on; base: how far that
+      // floor's line is below the usual FLOOR (0 on a one-floor room), so FLOOR + this.base is where his feet are
+      this.levels = this.room.levels || [{ floor: FLOOR }];
+      this.roomH = this.room.height || VIEW_H;
+      this.level = Math.min(data?.level ?? 0, this.levels.length - 1);
+      this.onStair = null;                                 // on the stairs: { t } from the foot (0) to the top (1)
     }
 
     preload() {
@@ -129,6 +146,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.load.spritesheet("walk_hold_umb", "/sprites/keeper_walk_hold_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.spritesheet("walk_umb", "/sprites/keeper_walk_umb.png", { frameWidth: 84, frameHeight: 84 });
       this.load.image("back", "/sprites/keeper_north-east.png");
+      if (!this.textures.exists("fig_tobias")) this.load.image("fig_tobias", "/sprites/cast/tobias/south-west.png");
       // the same sheets in the relay-floor coveralls (sprites/ovr/): <key>__ovr, used while he wears them (dress())
       for (const [k, f, sheet] of OVR_SHEETS) {
         if (this.textures.exists(`${k}__ovr`)) continue;
@@ -166,6 +184,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.isLighthouse = this.roomKey === "lighthouse";
 
       if (this.isLighthouse) {
+        const firstObj = this.children.list.length;
         this.drawRoom();
         // Interactable things: name -> x position along the floor
         this.things = {
@@ -179,6 +198,12 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.glow(141, 109, 0x3fbf7f, 0.45, 0.07);             // the graph screen
         this.glow(290, 110, 0x3fbf7f, 0.7, 0.07);              // Mabel's LEDs
         this.glow(470, 134, 0xf2e6c9, 0.25, 0.06);             // the note, faintly
+        // all of that was drawn at one floor's height: it's the ground floor, one storey down
+        for (const o of this.children.list.slice(firstObj)) o.y += this.baseOf(0);
+        this.drawQuarters();                                   // the floor above
+        this.things.cot = { x: 150, level: 1 };
+        this.things.porthole = { x: 330, level: 1 };
+        this.things.hatch = { x: 52, level: 1 };
       } else {
         this.bgImg = this.room.bg ? this.add.image(0, 0, `room_${this.room.bg === true ? this.roomKey : this.room.bg}`).setOrigin(0, 0).setDepth(0) : null;
         if (!this.room.bg) drawPlaceholder(this, this.room, FLOOR, VIEW_H);
@@ -213,10 +238,10 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
             frames: this.anims.generateFrameNumbers(`${k}__ovr`, { start: 0, end: k === "jump" ? 7 : 5 }) });
       this.standKey = this.dress(this.room.lantern ? "stand" : "stand_city");   // hands in his pockets unless he's holding the lantern
       this.walkKey = this.dress(this.room.lantern ? "walk" : "walk_city");
-      this.player = this.add.sprite(this.spawnX, FLOOR + 1, this.standKey).setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
+      this.player = this.add.sprite(this.spawnX, FLOOR + 1 + this.base, this.standKey).setOrigin(0.5, FEET.stand).setDepth(3).setTint(0xa8a8a8);   // a bit darker, to sit in the gloom
       this.facing = this.spawnFacing;
       this.player.setFlipX(this.facing < 0);
-      this.playerShadow = this.add.ellipse(this.spawnX, FLOOR + 2, 28, 8, 0x000000, 0.42).setDepth(2);   // a soft contact shadow at his feet
+      this.playerShadow = this.add.ellipse(this.spawnX, FLOOR + 2 + this.base, 28, 8, 0x000000, 0.42).setDepth(2);   // a soft contact shadow at his feet
       // footsteps: a foot lands on frames 1 and 4 of every 6-frame walk cycle (adjust STEP_FRAMES if they drift)
       this.player.on("animationupdate", (anim, frame) => {
         if (anim.key.startsWith("walk") && STEP_FRAMES.includes(frame.index) && !this.jumping) onStep?.(this.roomKey);
@@ -232,11 +257,12 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       // people drawn by hand (Ines in the alley): a dark shape, she can step out of the dark and fade back into it
       this.figures = {};
       for (const f of this.room.figures || []) {
-        const img = this.add.image(f.x, FLOOR + 1, f.tex).setOrigin(0.5, 77 / 96).setDepth(2.7).setFlipX(f.face > 0);
+        const img = this.add.image(f.x, FLOOR + 1 + this.baseOf(f.level || 0), f.tex).setOrigin(0.5, 77 / 96).setDepth(2.7).setFlipX(f.face > 0);
         // a silhouette: one flat colour, but a soft dark blue-grey instead of black, and a little see-through, so the
         // wet wall and the lit window show faintly through her: a shadow in the rain, not a hole cut in the picture
         img.full = f.silhouette ? 0.82 : 1;
         if (f.silhouette) img.setTint(0x1c2128).setTintMode(Phaser.TintModes.FILL);
+        else if (f.tint) img.setTint(f.tint);              // in the gloom, like Elias (the lighthouse's lantern light brightens the view)
         img.setAlpha(f.hidden ? 0 : img.full);
         this.figures[f.id] = img;
       }
@@ -276,13 +302,13 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       const startDark = dark && this.isLighthouse;
       this.light = { v: startDark ? 0 : 1 };
       this.dark = startDark;
-      this.darkness = this.add.rectangle(this.roomW / 2, VIEW_H / 2, this.roomW, VIEW_H, 0x000000)
+      this.darkness = this.add.rectangle(this.roomW / 2, this.roomH / 2, this.roomW, this.roomH, 0x000000)
         .setDepth(1.5).setAlpha(startDark ? 0.93 : 0);
       // once the lantern is lit the whole room is brighter, in its own colours (a brightness filter on the view)
       this.cameras.main.filters?.internal.clear();
       this.roomBright = this.isLighthouse ? this.cameras.main.filters.internal.addColorMatrix() : null;
       if (this.isLighthouse)
-        this.add.rectangle(558, 75, 28, 42, 0x1a2633).setDepth(1.6).setAlpha(startDark ? 0.5 : 0).setName("window");   // the grey window
+        this.add.rectangle(558, 75 + this.baseOf(0), 28, 42, 0x1a2633).setDepth(1.6).setAlpha(startDark ? 0.5 : 0).setName("window");   // the grey window
 
       // the prompt over his head: a key cap [I] and what it does ("I  Ticket counter" -> cap "I" + label)
       this.prompt = this.add.text(0, 0, this.dark ? "I  light the lantern" : "I", {
@@ -295,14 +321,15 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       this.signs = {};
       for (const [name, t] of Object.entries(this.things)) {
         if (!t.label || t.hidden) continue;
-        this.signs[name] = this.add.text(Math.round(t.x), FLOOR - 86, `▾ ${t.label}`, { fontFamily: "monospace", fontSize: "7px",
+        this.signs[name] = this.add.text(Math.round(t.x), FLOOR - 86 + this.baseOf(t.level || 0), `▾ ${t.label}`, { fontFamily: "monospace", fontSize: "7px",
           color: "#d9c08a", backgroundColor: "#0b0d10cc", padding: { x: 3, y: 1 } }).setOrigin(0.5, 1).setDepth(9).setAlpha(0);
       }
 
       // Camera follows him through the room
       const cam = this.cameras.main;
-      cam.setBounds(0, 0, this.roomW, VIEW_H);
-      cam.startFollow(this.player, true, 0.08, 0.08);
+      cam.setBounds(0, 0, this.roomW, this.roomH);
+      cam.startFollow(this.player, true, 0.08, this.roomH > VIEW_H ? 0 : 0.08);   // a tall room: up and down by hand (followFloor)
+      if (this.roomH > VIEW_H) cam.scrollY = this.floorScroll();
       cam.setRoundPixels(true);
       cam.fadeIn(300, 0, 0, 0);
 
@@ -339,7 +366,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         if (!near) {                                         // nothing in reach: say where the nearest thing is, instead of nothing at all
           if (this.queueNear) { this.toast("Someone's ahead of him. Join the line."); return; }
           let best = null;
-          for (const t of Object.values(this.things)) if (t.label && !t.hidden && (!best || Math.abs(t.x - this.player.x) < Math.abs(best.x - this.player.x))) best = t;
+          for (const t of Object.values(this.things)) if (t.label && !t.hidden && (t.level || 0) === this.level && (!best || Math.abs(t.x - this.player.x) < Math.abs(best.x - this.player.x))) best = t;
           if (best) this.toast(`Nothing here. ${best.x < this.player.x ? "←" : "→"} ${best.label}`);
           return;
         }
@@ -789,7 +816,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     speakerAt() {
       const n = this.speaker;
       if (!n) return null;
-      if (n === "elias") return { x: this.player.x, y: (this.feetY ?? FLOOR + 1) - 70 };
+      if (n === "elias") return { x: this.player.x, y: (this.feetY ?? FLOOR + 1 + this.base) - 70 };
       const fig = this.figures?.[n];
       if (fig && fig.alpha > 0.2) return { x: fig.x, y: fig.y - fig.displayHeight * fig.originY - 2 };   // the top of her frame
       const key = n.replace(/\s+/g, "");
@@ -800,7 +827,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (!p && thing) p = ppl.filter((q) => Math.abs(q.x - thing[1].x) < 16).sort((a, b) => Math.abs(a.x - thing[1].x) - Math.abs(b.x - thing[1].x))[0];
       if (!p) p = ppl.filter((q) => q.type === key || q.type.startsWith(key)).sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
       if (p) return head(p);
-      if (thing) return { x: thing[1].x, y: FLOOR - 72 };
+      if (thing) return { x: thing[1].x, y: FLOOR - 72 + this.baseOf(thing[1].level || 0) };
       return null;
     }
     placeSpeaker(time) {
@@ -831,7 +858,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (!start || this.cigAct === "stub") return;
       this.cigAct = "stub"; this.cigT = STUB_T;
       // it lands under his front shoe, and that foot comes straight down on it; drawn behind him, so the shoe covers it
-      const dir = this.facing, fx = Math.round(this.player.x + 7 * dir), fy = Math.round(FLOOR - this.lift);
+      const dir = this.facing, fx = Math.round(this.player.x + 7 * dir), fy = Math.round(FLOOR + this.base - this.lift);
       const butt = this.add.rectangle(start[0], start[1], 3, 1, 0xd8d4cc).setDepth(2.95);
       const ember = this.add.rectangle(start[0] + 2 * dir, start[1], 1, 1, 0xff7a2a).setDepth(2.96);
       this.tweens.add({ targets: butt, x: fx, y: fy, duration: 280, ease: "Quad.easeIn" });
@@ -920,14 +947,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       g.fillStyle(0x0f0c09).fillRect(454, 136, 32, 4).fillRect(468, 140, 4, FLOOR - 140);
       g.fillRect(460, FLOOR - 2, 20, 2);
       g.fillStyle(0xd8ccb2).fillRect(464, 133, 9, 3);
-      img("islandmap", 600, 50);
-      img("barometer", 648, 62);
-      img("jarshelf", 592, 96);
-      img("calendar", 660, 100);
-      // spiral stairs going up, at the far end
-      g.fillStyle(0x0b0c0f);
-      for (let i = 0; i < 9; i++) g.fillRect(690 + i * 8, FLOOR - 8 - i * 12, 26, 3);
-      g.fillStyle(0x09090b).fillRect(684, 30, 3, FLOOR - 30);
+      img("islandmap", 498, 40);
 
       // ---------- things that glow on their own (drawn above the lights) ----------
       const scr = this.add.graphics().setDepth(2);
@@ -962,7 +982,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     makeDust() {
       this.dust = [];
       for (let i = 0; i < 40; i++) {
-        const d = this.add.rectangle(Math.random() * this.roomW, Math.random() * FLOOR, 1, 1, 0xd9c8a8)
+        const d = this.add.rectangle(Math.random() * this.roomW, Math.random() * (this.roomH - VIEW_H + FLOOR), 1, 1, 0xd9c8a8)
           .setAlpha(0.08 + Math.random() * 0.15).setDepth(6);
         d.vx = (Math.random() - 0.5) * 3; d.vy = 1 + Math.random() * 3;
         this.dust.push(d);
@@ -979,11 +999,135 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       }
     }
 
+    // a tall room: where the view should be, top edge, for his feet where they are now (on a floor or on the stairs).
+    // On a floor that's exactly that floor's storey (and its bottom part when the view is shorter than a storey).
+    floorScroll() {
+      const feet = this.onStair ? this.stairFeet() : FLOOR + 1 + this.base - (this.lift || 0);
+      return Phaser.Math.Clamp(Math.round(feet - (FLOOR + 1) + (VIEW_H - VIEW_HV)), 0, this.roomH - VIEW_HV);
+    }
+    // the stairs, walked: right (or up) climbs, left (or down) goes down. From the ground floor he simply walks on
+    // to the right at its end; from the floor above he steps down onto them at the stairhead (down key).
+    // Returns true while he's on them (the usual floor walking is skipped).
+    stairFeet() {
+      const st = this.room.stair, a = FLOOR + 1 + this.baseOf(st.foot.level), b = FLOOR + 1 + this.baseOf(st.top.level);
+      return a + (b - a) * this.onStair.t;
+    }
+    stairStep(moving, deep, hurry, dt) {
+      const st = this.room.stair, p = this.player;
+      if (!st || this.jumping) return false;
+      if (!this.onStair) {
+        if (this.level === st.foot.level && moving > 0 && p.x >= st.foot.x - 1) this.onStair = { t: 0 };
+        else if (this.level === st.top.level && deep < 0 && Math.abs(p.x - st.top.x) < 16) this.onStair = { t: 1 };
+        else return false;
+        this.lift = 0;
+      }
+      const run = st.top.x - st.foot.x;
+      const dir = moving || (deep > 0 ? 1 : deep < 0 ? -1 : 0);
+      if (dir) {
+        this.onStair.t = Phaser.Math.Clamp(this.onStair.t + dir * (hurry ? 70 : 38) * dt / Math.abs(run), 0, 1);
+        this.facing = dir * Math.sign(run);
+        p.setFlipX(this.facing < 0);
+        if (p.anims.currentAnim?.key !== this.walkKey || !p.anims.isPlaying) p.play(this.walkKey).setOrigin(0.5, FEET.walk);
+        p.anims.timeScale = hurry ? 1.6 : 0.85;           // a step at a time
+      } else if (p.anims.isPlaying) {
+        p.anims.stop(); p.setTexture(this.standKey).setFlipX(this.facing < 0).setOrigin(0.5, FEET.stand);
+      }
+      p.x = st.foot.x + run * this.onStair.t;
+      if (this.onStair.t >= 1 && dir > 0) { this.level = st.top.level; this.onStair = null; p.x = st.top.x; }
+      else if (this.onStair.t <= 0 && dir < 0) { this.level = st.foot.level; this.onStair = null; p.x = st.foot.x - 1; }
+      return true;
+    }
+
+    // the lighthouse's upper floor (placeholder art until the painted tower): the keeper's quarters.
+    // Tobias's cot, a porthole over the sea, a ladder to the hatch (the lamp room), the stairwell at the far end.
+    drawQuarters() {
+      const g = this.add.graphics();
+      g.fillStyle(0x040507).fillRect(0, 0, ROOM_W, FLOOR);
+      let seed = 11;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let row = 0; row * 10 < FLOOR; row++) {
+        const off = row % 2 ? 0 : 9;
+        for (let x = -off; x < ROOM_W; x += 18) {
+          const shade = 0x06 + Math.floor(rand() * 3);
+          g.fillStyle((shade << 16) | ((shade + 2) << 8) | (shade + 6));
+          g.fillRect(x + 1, row * 10 + 1, 16, 8);
+        }
+      }
+      g.fillStyle(0x040507).fillRect(0, 0, ROOM_W, 14);                       // ceiling beam
+      g.fillStyle(0x070605).fillRect(0, FLOOR, ROOM_W, VIEW_H - FLOOR);        // floorboards (the ground floor's ceiling)
+      g.fillStyle(0x0c0a08);
+      for (let x = 0; x < ROOM_W; x += 24) g.fillRect(x, FLOOR + 2, 22, 2);
+      g.fillStyle(0x110e0b).fillRect(0, FLOOR, ROOM_W, 1);
+      // the ladder up to the hatch (the lamp room)
+      g.fillStyle(0x0d0b09).fillRect(42, 14, 3, FLOOR - 14).fillRect(60, 14, 3, FLOOR - 14);
+      for (let y = 24; y < FLOOR; y += 12) g.fillRect(42, y, 21, 2);
+      g.fillStyle(0x020203).fillRect(36, 8, 34, 6);                           // the hatch, shut
+      // Tobias's cot: iron frame, grey blanket folded with regulation corners, a pillow
+      g.fillStyle(0x0e0f12).fillRect(104, FLOOR - 22, 96, 3).fillRect(106, FLOOR - 22, 3, 22).fillRect(195, FLOOR - 22, 3, 22);
+      g.fillRect(104, FLOOR - 36, 3, 36).fillRect(197, FLOOR - 30, 3, 30);
+      g.fillStyle(0x24272d).fillRect(110, FLOOR - 28, 86, 6);
+      g.fillStyle(0x2f333a).fillRect(110, FLOOR - 29, 86, 1);
+      g.fillStyle(0x4a4d52).fillRect(112, FLOOR - 32, 18, 5);
+      // a regulations booklet on the blanket, and his bag under the cot
+      g.fillStyle(0x6b5f48).fillRect(164, FLOOR - 30, 7, 2);
+      g.fillStyle(0x15130f).fillRect(150, FLOOR - 14, 22, 12);
+      // the porthole: the sea at night, the far cliff
+      g.fillStyle(0x0f1218).fillCircle(330, 68, 19);
+      g.fillStyle(0x0d1824).fillCircle(330, 68, 15);
+      g.fillStyle(0x16222f).fillRect(316, 72, 28, 8);
+      g.fillStyle(0x0a0f15).fillTriangle(320, 72, 336, 60, 344, 72);
+      g.fillStyle(0x0f1218).fillRect(329, 53, 2, 30).fillRect(315, 67, 30, 2);
+      // a washstand and a small mirror
+      g.fillStyle(0x0e0c0a).fillRect(420, FLOOR - 34, 30, 3).fillRect(424, FLOOR - 31, 3, 31).fillRect(443, FLOOR - 31, 3, 31);
+      g.fillStyle(0x2a2f36).fillRect(428, FLOOR - 38, 14, 4);
+      g.fillStyle(0x171a1f).fillRect(426, FLOOR - 70, 18, 22);
+      // Ines's old chair, a coat on a peg
+      g.fillStyle(0x0d0b09).fillRect(480, FLOOR - 26, 22, 3).fillRect(481, FLOOR - 26, 3, 26).fillRect(499, FLOOR - 46, 3, 46);
+      g.fillStyle(0x1a1c21).fillRect(540, 70, 12, 34);
+      g.fillStyle(0x0d0b09).fillRect(544, 66, 4, 4);
+      this.drawStairs();
+      // light: the porthole's moonlight, a candle stub on the washstand
+      this.glow(330, 68, 0x7fa6c8, 1.0, 0.06);
+      this.glow(436, FLOOR - 40, 0xffb060, 0.35, 0.10);
+    }
+
+    // the lighthouse's stairs, in the world (both floors): treads and risers up the back wall, a stringer under them,
+    // a handrail on posts; the stairwell cut through the floor above, with a railing round it
+    drawStairs() {
+      const { foot, top } = STAIR;
+      const fy = FLOOR + 1 + this.baseOf(foot.level), ty = FLOOR + 1 + this.baseOf(top.level);
+      const n = 15, run = (top.x - foot.x) / n, rise = (fy - ty) / n;
+      const g = this.add.graphics().setDepth(1.2);
+      // the stairwell: the floor above cut open over the flight, its dark underside
+      g.fillStyle(0x020203).fillRect(foot.x + 30, ty, top.x - foot.x - 24, VIEW_H - FLOOR + 14);
+      // under the flight: the stringer, a dark band following the slope
+      g.fillStyle(0x0a0907);
+      g.fillPoints([{ x: foot.x - 6, y: fy + 1 }, { x: top.x - 4, y: ty }, { x: top.x + 4, y: ty + 16 }, { x: foot.x + 4, y: fy + 1 }], true);
+      // the treads, each lit on its front edge
+      for (let i = 0; i < n; i++) {
+        const x = Math.round(foot.x - 4 + i * run), y = Math.round(fy - (i + 1) * rise);
+        g.fillStyle(0x0f0c0a).fillRect(x, y, Math.ceil(run) + 6, Math.ceil(rise));      // riser
+        g.fillStyle(0x2a2219).fillRect(x, y, Math.ceil(run) + 6, 2);                       // tread
+        g.fillStyle(0x3a3024).fillRect(x, y, Math.ceil(run) + 6, 1);
+      }
+      // the handrail: a line at waist height up the slope, on posts every third step
+      g.fillStyle(0x15120e);
+      for (let i = 0; i <= n; i += 3) {
+        const x = Math.round(foot.x + i * run), y = Math.round(fy - i * rise);
+        g.fillRect(x, y - 34, 2, 34);
+      }
+      g.lineStyle(2, 0x1c1812, 1).lineBetween(foot.x, fy - 34, top.x, ty - 34);
+      // the railing round the stairwell, upstairs (behind him: he walks in front of it)
+      g.fillStyle(0x15120e).fillRect(foot.x + 30, ty - 28, top.x - foot.x - 36, 2);
+      for (let x = foot.x + 30; x < top.x - 6; x += 12) g.fillRect(x, ty - 28, 2, 28);
+    }
+
     nearestThing() {
-      if (this.dark) return null;
+      if (this.dark || this.onStair) return null;
       let best = null, bestDist = 26;
       this.queueNear = false;
       for (const [name, t] of Object.entries(this.things)) {
+        if ((t.level || 0) !== this.level) continue;        // the floor above / below: out of reach
         const d = Math.abs(this.player.x - t.x);
         if (d >= Math.max(bestDist, t.reach || 0) || d >= (t.reach || 26)) continue;   // t.reach: people can be talked to from a step away
         if (this.people?.blocked(name, this.player.x)) { this.queueNear = true; continue; }   // someone's ahead of him
@@ -998,7 +1142,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       // dust drifting down through the light
       for (const d of this.dust) {
         d.x += d.vx * dt; d.y += d.vy * dt;
-        if (d.y > FLOOR) { d.y = 0; d.x = Math.random() * this.roomW; }
+        if (d.y > this.roomH - VIEW_H + FLOOR) { d.y = 0; d.x = Math.random() * this.roomW; }
       }
       if (this.isLighthouse) this.updateLighthouse(time);
       if (this.room.journey) {                             // the clock runs while he's free to move
@@ -1010,6 +1154,11 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       if (onWatch && this.people && !busy() && !this.jumping && !this.leaving && this.people.watching(this.player.x)) onWatch(this.roomKey, this.dark);
       if ((this.barTimer = (this.barTimer ?? 0) - dt) <= 0) { this.barTimer = 0.25; this.refreshHotbar(); }
       this.updateWeather(dt);
+      if (this.roomH > VIEW_H) {                           // a tall room: the view rises and falls with him
+        const cam = this.cameras.main, want = this.floorScroll();
+        cam.scrollY += (want - cam.scrollY) * Math.min(1, dt * 6);
+        if (Math.abs(want - cam.scrollY) < 0.5) cam.scrollY = want;
+      }
       if (this.leaving) return;
       if (!busy()) for (const t of this.room.triggers || [])  // walked past a point: something happens (once a visit)
         if (!this.fired.has(t.id) && Math.abs(this.player.x - t.x) < 8) { this.fired.add(t.id); onTrigger?.(t.id, this); }                            // stepping through a door or gate: hands off
@@ -1017,6 +1166,7 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     }
 
     updateLighthouse(time) {
+      this.figures?.tobias?.setAlpha(this.dark ? 0.25 : 1);   // a shape by the door until the lantern is lit
       // the graph screen scrolls; the dead screen hisses with static
       if (!this.nextGraph || time > this.nextGraph) {
         this.nextGraph = time + 160;
@@ -1109,6 +1259,8 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         }
         if (this.cigAct) moving = deep = 0;               // lighting up / stubbing one out: he stands still for it
         if (this.jumping) deep = 0;
+        const stairs = this.stairStep(moving, deep, hurry, dt);
+        if (stairs) moving = deep = 0;
         if (deep) {
           const nl = Phaser.Math.Clamp(this.lift + deep * LANE_SPEED * (hurry ? 1.6 : 1) * dt, -this.lane[1], this.lane[0]);
           if (nl === this.lift) deep = 0; else this.lift = nl;           // at the edge of the floor: he stops there
@@ -1119,7 +1271,8 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
           let nx = p.x + moving * (hurry ? 80 : 42) * dt;
           if (stopAt !== null) nx = moving > 0 ? Math.min(nx, stopAt) : Math.max(nx, stopAt);
           if (pp) nx = pp.clampGates(oldX, nx);
-          p.x = Phaser.Math.Clamp(nx, 16, this.roomW - (this.isLighthouse ? 70 : 16));
+          const st = this.room.stair;
+          p.x = Phaser.Math.Clamp(nx, 16, st && this.level === st.foot.level ? st.foot.x : this.roomW - (this.isLighthouse ? 70 : 16));
           p.setFlipX(moving < 0);
           this.lastMove = moving;
         } else if (!deep) pp?.maybeJoin(p.x, this.lastMove);   // walked up to the line and stopped: he's in it
@@ -1136,12 +1289,14 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         }
         if (this.jumping) {
           // the jump animation plays out; he can still drift left/right
+        } else if (stairs) {
+          // on the stairs: stairStep has the walk
         } else if (moving || deep) {                      // (up/down the lane: his side-on walk, for now)
           if (p.anims.currentAnim?.key !== this.walkKey || !p.anims.isPlaying) p.play(this.walkKey).setOrigin(0.5, FEET.walk);
           p.anims.timeScale = hurry ? 1.9 : 1;            // walk cycle plays faster so his feet keep up
         }
         const near = this.nearestThing();
-        if (!moving && !deep && !this.jumping) {
+        if (!moving && !deep && !this.jumping && !stairs) {
           const pose = this.cigPose();
           // lighting up / stubbing one out: his own gesture frames (not with the umbrella up: those poses carry it)
           if (pose) {
@@ -1165,7 +1320,9 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
         this.prompt.setVisible(!!near || this.dark || queueHint);
         if (near && !this.dark) this.prompt.setText(this.things[near].exit || this.room.journey ? `I  ${this.things[near].label}` : "I");
         if (queueHint) this.prompt.setText("Queue");
-        if (near || this.dark || queueHint) this.prompt.setPosition(Math.round(p.x), Math.round(FLOOR - 71 - this.lift));   // just above his head
+        const sh = this.room.stair && !this.onStair && !this.dark && this.level === this.room.stair.top.level && Math.abs(p.x - this.room.stair.top.x) < 16;
+        if (sh && !near) { this.prompt.setVisible(true).setText(MOBILE ? "\u25bc Downstairs" : "\u2193 Downstairs"); }
+        if (near || this.dark || queueHint || sh) this.prompt.setPosition(Math.round(p.x), Math.round(FLOOR + this.base - 71 - this.lift));   // just above his head
       }
       // split the prompt into a key cap and its label: "I  Ticket counter" -> [I] Ticket counter (centred over his head)
       if (this.prompt.visible) {
@@ -1181,10 +1338,11 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       // lantern hangs from his hand: find the hand in the current frame
       const atDesk = p.texture.key.startsWith("back");      // back to us: the lantern hangs in front of him, out of sight
       const lift = this.jumping ? JUMP_LIFT[(p.anims.currentFrame?.index ?? 1) - 1] || 0 : 0;
-      p.y = Math.round(FLOOR + 1 - this.lift) - lift + (this.stompY || 0);   // stompY: he leans onto one foot, grinding out a cigarette
-      this.feetY = Math.round(FLOOR + 1 - this.lift);      // People draws whoever is nearer us in front of him
+      const feet = this.onStair ? this.stairFeet() : FLOOR + 1 + this.base - this.lift;   // on the stairs: their slope under him
+      p.y = Math.round(feet) - lift + (this.stompY || 0);   // stompY: he leans onto one foot, grinding out a cigarette
+      this.feetY = Math.round(feet);                       // People draws whoever is nearer us in front of him
       if (this.playerShadow) {                              // the shadow stays on the floor (doesn't rise with a jump) and shrinks a touch mid-air
-        this.playerShadow.x = Math.round(p.x); this.playerShadow.y = Math.round(FLOOR + 2 - this.lift);
+        this.playerShadow.x = Math.round(p.x); this.playerShadow.y = Math.round(feet + 1);
         this.playerShadow.setScale(Math.max(0.6, 1 - lift / 40), 1).setVisible(!this.dark);
       }
       let hand, feetRow;
@@ -1238,8 +1396,13 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
       const flicker = 0.24 + Math.sin(time / 70) * 0.015 + Math.sin(time / 23) * 0.01;
       this.lanternLight.setPosition(lx, ly + 5).setAlpha(flicker * lv);   // all light strengths: see the glow(...) calls in create()
       this.lanternCore.setPosition(lx, ly + 5).setAlpha(0.30 * lv);
-      const t = Math.round(0x40 + (0xa8 - 0x40) * lv);                      // the keeper is a dark shape until the light comes up
+      // the keeper is a dark shape until the light comes up. The lit room is brightened as a whole (roomBright), so
+      // his tint is divided by the same amount: he ends up as dark as in every other room, not glowing in the gloom
+      const bright = 1 + (this.roomBright ? ROOM_BRIGHT * lv : 0);
+      const t = Math.round((0x40 + (0xa0 - 0x40) * lv) / bright);
       p.setTint((t << 16) | (t << 8) | t);
+      const tob = this.figures?.tobias;                                     // Tobias, the same
+      if (tob) { const u = Math.round((0x40 + (0x96 - 0x40) * lv) / bright); tob.setTint((u << 16) | (u << 8) | u); }
       this.capImg.setTint((t << 16) | (t << 8) | t);
     }
   }
