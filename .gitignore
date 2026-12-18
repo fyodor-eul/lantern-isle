@@ -28,3 +28,4 @@ public/alpine.iso
 public/build.img
 public/state.bin.zst
 build/disk/apks/
+dist
