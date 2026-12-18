@@ -27,7 +27,19 @@ export const CITY_ROOMS = {
     things: { supervisor: { x: 120, label: "Supervisor", reach: 44 }, locker: { x: 505, label: "Equipment locker" },
               rack: { x: 432, label: "Rack 7: the tag" }, console: { x: 300, label: "Relay console" } },
     npcs: [{ type: "supervisor", x: 120, face: -1 }],                 // in the floor coveralls
+    exits: { office: { x: 16, to: "office", at: 40, label: "Office floor", gate: true } },   // once the tag's read (main.js canExit)
     triggers: [{ id: "tr_brief", x: 92 }],
+  },
+  // The office floor (the city act): rows of cubicles, his desk (41) with the day's ticket in the tray, colleagues
+  // at theirs, the supervisor's glass office at the far end. Placeholder art until the painting comes.
+  office: { lane: [10, 4],
+    title: "Relay Hall 7 · office floor", width: 540, spawn: 40, wall: 0x2a2e33, floor: 0x191b1e,
+    things: { home: { x: 62, label: "Coat rack: home" }, hale: { x: 160, label: "Hale", reach: 36 },
+              desk: { x: 262, label: "Desk 41" }, supervisor: { x: 462, label: "Supervisor", reach: 44 } },
+    exits: { hall: { x: 16, to: "relayhall", at: 500, label: "Relay hall" }, canteen: { x: 524, to: "canteen", at: 60, label: "Canteen" } },
+    npcs: [{ type: "worker", x: 160, view: "back" }, { type: "worker_woman", x: 330, view: "backl" },
+           { type: "worker_oldman", x: 392, view: "back" }, { type: "supervisor", x: 462, face: -1 }],
+    walkers: 1,
   },
   // Lunch: the canteen coffee queue (a breather between the two desks; no shell).
   // A real line forms at the counter (queue): people join, shuffle up, are served and leave by the door, so it
@@ -35,7 +47,7 @@ export const CITY_ROOMS = {
   canteen: { lane: [16, 4],
     title: "Canteen", width: 420, spawn: 72, bg: true, journey: true, noBag: true, wall: 0x2b2f35, floor: 0x191b1f,
     things: { voss: { x: 130, label: "Voss", reach: 40 }, counter: { x: 396, label: "Coffee counter", reach: 48 } },
-    exits: { floor: { x: 42, to: "manifest", at: 30, label: "Back to the floor" } },
+    exits: { floor: { x: 42, to: "office", at: 500, label: "Back to the floor" } },
     queue: { thing: "counter", side: "left", size: 4, spawnX: 54, leaveX: 20 },   // the line runs left from the counter
     npcs: [{ type: "worker", x: 130, view: "se" }, { type: "worker_woman", x: 166, view: "se" },
            { type: "officer", x: 250, patrol: [210, 345] }],
@@ -151,7 +163,8 @@ export const CITY_ROOMS = {
   // --- a day in the city (Chapter 0 rooms, not in the opening for now) ------------------------------
   flat: { lane: [8, 4],
     title: "Elias's flat", width: 436, spawn: 95, bg: true, wall: 0x2a2d31, floor: 0x18191c,
-    things: { bed: { x: 60, label: "Bed" }, wardrobe: { x: 148, label: "Wardrobe" }, table: { x: 262, label: "Table" } },
+    things: { bed: { x: 60, label: "Bed" }, wardrobe: { x: 148, label: "Wardrobe" }, table: { x: 262, label: "Table" },
+              work: { x: 350, label: "Go to work" } },
     exits: { door: { x: 397, to: "street", at: 52, label: "Out" } },
   },
   street: { lane: [6, 4],
@@ -190,7 +203,7 @@ export const CITY_ROOMS = {
   relayhall: { lane: [8, 4],
     title: "Relay Hall 7", width: 542, spawn: 40, bg: true, wall: 0x262a30, floor: 0x17181b,
     things: { terminal: { x: 300, label: "Terminal" } },
-    exits: { gatehall: { x: 30, to: "gatehall", at: 495, label: "Gates" }, patchroom: { x: 512, to: "patchroom", at: 35, label: "Patch room" } },
+    exits: { gatehall: { x: 30, to: "gatehall", at: 495, label: "Gates" }, office: { x: 512, to: "office", at: 30, label: "Office floor" } },
     npcs: [{ type: "worker", x: 120, view: "back" }, { type: "worker_woman", x: 190, view: "backl" },
            { type: "worker_oldman", x: 410, view: "back" }, { type: "officer", x: 430, patrol: [370, 470] }],
   },

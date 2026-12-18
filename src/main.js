@@ -12,9 +12,9 @@ import { openNewspaper, openNotebook, openRegister, openNote, paperOpen, paperTa
 import { workOrders, fieldNotes, openFieldNotes, fieldNotesOpen } from "./records.js";
 import { setupDrawer, drawerOpen, showTab, showPhone } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
-import { RELAY, MANIFEST_SHIFT } from "./drill.js";
+import { TICKETS, ticketOfDay, LAST_DAY } from "./tickets.js";
 import { CH1_DIR, CH1_SETUP } from "./case1.js";
-import { offlineReady, fillOffline, firstTime } from "./offline.js";
+import { offlineReady, fillOffline, firstTime, fetchMabel } from "./offline.js";
 import { ambience, music, setMuted, isMuted, footstep, scatter, VOL } from "./audio.js";
 
 // Room ambience: the looping background for each room (public/audio/<name>.ogg). Rooms not listed: silence.
@@ -535,6 +535,10 @@ function onCaught(exit, back) {
 // doors that wait for the story
 function canExit(exit, roomKey) {
   const f = city.flags;
+  if (roomKey === "training" && exit.to === "office") {
+    if (!f.tr_brief) { say([["Supervisor", "Over here first, lineman."]]); return false; }
+    if (!f.tr_tag) { say([["Supervisor", "Rack 7's tag first, lineman. Coveralls, a torch."]]); return false; }
+  }
   if (exit.to === "inn_landing" && !f.room) { say([["Innkeeper", "Rooms are for guests. The register first."]]); return false; }
   if (exit.to === "alley" && !f.room) { say([["", "He's still carrying his bag. A room first. The alley at eight."]]); return false; }
   if (exit.to === "pier") {
@@ -696,11 +700,12 @@ function onInteract(name, room = "lighthouse") {
   }
   if (room === "training") return trainingInteract(name);
   if (room === "canteen") return canteenInteract(name);
-  if (room === "manifest") return manifestInteract(name);
+  if (room === "office") return officeInteract(name);
+  if (room === "flat" && phase === "training") return flatInteract(name);
   if (SALTGATE_ROOMS.includes(room)) return saltgateInteract(name);
   if (["concourse", "gates", "express"].includes(room)) return journeyInteract(name);
   // City rooms (Chapter 0): placeholders until each scene is written in
-  if (name === "terminal") { ui.openTerminal(); return; }
+  if (name === "terminal") { termForm = null; ui.openTerminal(); return; }
   if (name === "kiosk") { say(hadCoffee ? NO_MORE_COFFEE : COFFEE); hadCoffee = true; return; }
   ui.openDialog({ name: "", message: `(${name}: coming in Chapter 0)` });
 }
@@ -741,28 +746,18 @@ function arrive() {                                  // off the train: the night
 }
 // The opening shift (after the opening cards, before the letter): Relay Hall 7, the day before the journey.
 const TR_BRIEF = [
-  ["Supervisor", "Lineman. Your floor. Start-of-shift checks, same as every night."],
+  ["Supervisor", "Lineman. Your floor. First night, so listen."],
   ["Supervisor", "Coveralls on, from the equipment locker. Not on my floor in that coat. And a torch."],
-  ["Supervisor", "The night's folder is on rack 7's tag. Then the console."],
-  ["Supervisor", "Four parts. Work down the list. Note each one on the shift log as you go."],
+  ["Supervisor", "The night's folder is on rack 7's tag. Then your desk: office floor, desk forty-one."],
+  ["Supervisor", "One ticket a day in your tray. Work it, note each line on the shift log, stamp it, go home."],
   ["Supervisor", "Bench machine's old stock tonight. A lighthouse relay image. Keeper account. Don't ask."],
   ["Elias", "Yes, supervisor."],
-];
-const TR_END = [
-  ["Supervisor", "Whole list. Clean shift."],
-  ["Supervisor", "The line at 03:05?"],
-  ["Elias", "Not a relay."],
-  ["Supervisor", "Floor noise. Leave it."],
-  ["", "He hands back the torch."],
-  ["Supervisor", "And this came for you. Sealed. From upstairs."],
-  ["", "A Brightline envelope. His name, typed."],
-  ["Supervisor", "Don't open it here."],
 ];
 // The shift (drill.js) runs in the VM: a small command (shift) and the working files under /tmp, written through the
 // hidden root shell (checker.js) when he first sits down. He works in the shell and fills in the shift log, a paper
 // form in its own tab of the side panel: answer lines he writes in (Enter); action lines (make, copy, edit...) tick
-// themselves when the game sees the change on the machine. One form + one installer drive both shifts — the relay
-// floor (RELAY) and the manifest desk (MANIFEST_SHIFT) — each a descriptor with its own flag names (tr_* / w2_*).
+// themselves when the game sees the change on the machine. One form + one installer drive every ticket (tickets.js),
+// each a descriptor with its own flag names (t1_*, t2_* ...).
 const shiftShown = {};                                    // per shift: has the `shift` command been auto-run yet
 const shiftReady = {}, shiftInstalling = {};              // per shift: install state (keyed by S.key)
 // Written in short pieces: the hidden shell is a serial line, and a long line loses characters on the way in.
@@ -771,7 +766,7 @@ const sq = (t) => `'${t.replace(/'/g, "'\\''")}'`;                 // a single-q
 function makeShiftForm(S) {
   const paper = document.createElement("div");
   paper.className = "rp-paper";
-  const F = (k) => `${S.flag}_${k}`;                       // this shift's flag names: tr_step / w2_step ...
+  const F = (k) => `${S.flag}_${k}`;                       // this ticket's flag names: t1_step / t2_step ...
   let shown = "", msg = "", checking = false, polling = false;
   const answers = () => (city.flags[F("ans")] ||= []);
   const step = () => city.flags[F("step")] || 0;
@@ -822,7 +817,7 @@ function makeShiftForm(S) {
       `<div class="rp-meta">${S.meta.map(([k, v]) => `<span>${esc(k)} <u class="rp-ink">${esc(v)}</u></span>`).join("")}</div>`;
     S.DRILL.forEach((d, i) => {
       const part = S.PARTS.findIndex((p) => p.at === i);
-      if (part >= 0) html += (i ? `</ol>` : "") + `<div class="rp-part">Part ${part + 1} · ${esc(S.PARTS[part].title)}</div><ol class="rp-qs" start="${i + 1}">`;
+      if (part >= 0) html += (i ? `</ol>` : "") + `<div class="rp-part">${S.PARTS.length > 1 ? `Part ${part + 1} · ` : ""}${esc(S.PARTS[part].title)}</div><ol class="rp-qs" start="${i + 1}">`;
       const state = i < n ? "ok" : i === n ? "now" : "todo";
       const line = i < n ? `<span class="rp-ink">${esc(answers()[i] || "done")}</span>`
         : i === n && d.kind === "answer" ? `<input class="rp-in" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="${esc(d.ph || "")}">`
@@ -852,9 +847,8 @@ function makeShiftForm(S) {
   setInterval(() => render(), 300);
   return { el: paper, active, render, S };
 }
-const relayForm = makeShiftForm(RELAY);
-const manifestForm = makeShiftForm(MANIFEST_SHIFT);
-const activeForm = () => (relayForm.active() ? relayForm : manifestForm.active() ? manifestForm : null);
+const ticketForms = TICKETS.map(makeShiftForm);               // one shift log per ticket (one ticket a day)
+const activeForm = () => ticketForms.find((f) => f.active()) || null;
 
 // The same files, much faster: all of them in one small shell script (each file a heredoc), gzipped, sent as
 // base64 a piece at a time, then unpacked and run in one go. Far fewer round trips through the hidden shell (each
@@ -886,6 +880,7 @@ async function installShift(S, progress = () => {}) {
   cmds.push(`chmod 755 /usr/local/bin/${S.CMD}; chmod -R a+rwX ${S.DIR}; [ -f ${S.DIR}/check.sh ] && chmod 644 ${S.DIR}/check.sh; true`);
   cmds.push(`u=$(ls /home | head -n 1); [ -n "$u" ] && chown -R "$u" ${S.DIR}; true`);
   cmds.push(...S.SETUP);
+  cmds.push(...S.DRILL.slice(0, city.flags[`${S.flag}_step`] || 0).map((d) => d.redo).filter(Boolean));   // what he'd already done
   cmds.push(`echo ${city.flags[`${S.flag}_step`] || 0} > ${S.STATE}/step; chmod 644 ${S.STATE}/q ${S.STATE}/step`);
   cmds.push(`[ -x /usr/local/bin/${S.CMD} ] && [ -s ${S.STATE}/q ]`);
   shiftInstalling[S.key] = (async () => {
@@ -926,8 +921,12 @@ const termLoad = (() => {
     hide() { box.classList.remove("on"); },
   };
 })();
+// the paper whose current line the phone's split terminal shows under it (touch.js): the shift log or the case
+let termForm = null;
+window.qhTermForm = () => termForm;
 async function openShiftTerminal(S) {
   if (BUILD || shiftReady[S.key]) {
+    termForm = activeForm()?.el || null;
     ui.openTerminal();
     if (activeForm()) showTab("report");                        // the shift log beside the terminal
     termLoad.hide();
@@ -950,8 +949,9 @@ setInterval(() => {
   if (BUILD || !emulator.booted) return;                    // not before he's booted her up himself
   const r = room()?.roomKey;
   if (["saltgate", "crossing", "island"].includes(phase) && !ch1Ready && !ch1Installing) installCh1();
-  for (const [form, S] of [[relayForm, RELAY], [manifestForm, MANIFEST_SHIFT]])
-    if (form.active() && !shiftReady[S.key] && !shiftInstalling[S.key]) installShift(S);
+  TICKETS.forEach((S, i) => {
+    if (ticketForms[i].active() && !shiftReady[S.key] && !shiftInstalling[S.key]) installShift(S);
+  });
 }, 3000);
 // --- Chapter 1: the case file -----------------------------------------------------------------------------------
 // Case 7-L/0312 opens when he reads Ines's note on the table, and stays in the Report tab (the shift log's paper
@@ -997,6 +997,7 @@ async function installCh1(bar = () => {}) {
 let waiting = null;                                     // { name, prog(), ready() } while he waits for a machine
 async function openCaseTerminal() {
   if (BUILD || ch1Ready) {
+    termForm = caseOpen() ? caseForm.el : null;
     ui.openTerminal();
     if (caseOpen()) showTab("report");                            // the case beside the terminal
     termLoad.hide();
@@ -1179,24 +1180,86 @@ function startTraining() {
   city.chapter = "training"; city.time = 17 * 60 + 20; saveCity();
   window.goRoom("training");
 }
-// the relay floor (W1) is done: lunch, then the manifest desk (W2)
-function toLunch() {
-  const f = city.flags;
-  say([["Supervisor", "That's the floor cleared. Lunch — thirty minutes."],
-       ["Supervisor", "Then the manifest desk. The lists don't tidy themselves."]], () => {
-    f.tr_done = true; f.lunch = true; saveCity();                  // tr_done: W1 over (its shift log closes)
-    window.goRoom("canteen");
+// --- The city act: a working day (tickets.js) ---------------------------------------------------------------------
+// One ticket a day, worked at his desk on the office floor. He reads it (the slip in his tray), works it at his
+// terminal (the shift log fills in), stamps it, goes home (the coat rack), sleeps: the next day brings the next one.
+// Day 1 begins with the orientation in the hall (supervisor, locker, rack 7's tag); day 2 he walks to work the long
+// way (street, station, train, bus, gate hall); from day 3 the flat's door has a shortcut. After the last ticket:
+// the envelope, the letter at home that night, the journey.
+const today = () => city.flags.day || 1;
+const todaysTicket = () => ticketOfDay(today());
+const ticketStep = (t) => city.flags[`${t.flag}_step`] || 0;
+const stamped = (t) => !!city.flags[`${t.flag}_done`];
+const dayOver = () => { const t = todaysTicket(); return !t || stamped(t); };
+const HALE = [
+  [["Hale", "Rack 7's tag. Then your tray. I don't do this twice."]],
+  [["Hale", "Owners and dates. The auditor checks the dates."]],
+  [["Hale", "Count what it says. Don't count what it means."]],
+  [["Hale", "Voss again? Leave his coffee. Fix his mess."]],
+  [["Hale", "Lists. The bakery's next, they say. More lists."]],
+];
+function officeInteract(name) {
+  const f = city.flags, t = todaysTicket();
+  if (name === "desk") {
+    if (!t) return say([["", "His desk. An empty tray."]]);
+    if (stamped(t)) return say([["", "The tray's empty. Tomorrow's ticket comes tomorrow."]]);
+    if (!f[t.startFlag]) return say([["", `TICKET ${t.id} · ${t.title.toUpperCase()}`], ...t.brief], () => {
+      f[t.startFlag] = true; saveCity(); openShiftTerminal(t);
+    });
+    if (ticketStep(t) >= t.TOTAL) return stampTicket(t);
+    return openShiftTerminal(t);
+  }
+  if (name === "supervisor") {
+    if (dayOver()) return say([["Supervisor", "Go home, lineman. Same time tomorrow."]]);
+    if (t && ticketStep(t) >= t.TOTAL) return say([["Supervisor", "Stamp it at your desk. Then go home."]]);
+    return say([["Supervisor", f[t?.startFlag] ? "Your ticket, lineman." : "Your tray, lineman. Desk forty-one."]]);
+  }
+  if (name === "hale") return say(HALE[Math.min(HALE.length, today()) - 1]);
+  if (name === "home") return goHome();
+}
+function stampTicket(t) {
+  say([["", `He stamps it: ${t.id} · DONE. Into the out tray.`], ...t.end], () => {
+    const f = city.flags;
+    f[`${t.flag}_done`] = true; f.dayDone = t.day;
+    if (t.day === 1) {                                     // the torch and the coveralls go back on their hook
+      city.take("torch", city.inv.torch || 1); city.torchOn = false; city.sel = -1;
+      if (city.has("coveralls")) city.take("coveralls", city.inv.coveralls);
+    }
+    saveCity(); room().refreshHotbar?.();
+    room().toast(t.day >= LAST_DAY ? "An envelope in his pocket. Home: the coat rack." : "Done for the day. Home: the coat rack by the door.");
   });
 }
-// the manifest desk (W2) is done: the supervisor, the letter
-function endShift() {
-  const f = city.flags;
-  say(TR_END, () => {
-    f.w2_done = true; city.take("torch", city.inv.torch || 1); city.torchOn = false; city.sel = -1;
-    if (city.has("coveralls")) city.take("coveralls", city.inv.coveralls);   // back on their hook: his coat again
-    checker.run(`rm -rf ${RELAY.DIR} ${RELAY.STATE} ${MANIFEST_SHIFT.DIR} ${MANIFEST_SHIFT.STATE} /usr/local/bin/${RELAY.CMD} /etc/sudoers.d/drill`);
-    saveCity(); theLetter();
+function goHome() {
+  if (!dayOver()) return say([["Supervisor", "Not with an open ticket, lineman."]]);
+  say([["", "The gate. The bus. The train, the rain on the window all the way."]], () => {
+    city.time = Math.max(city.time, 18 * 60) + 50; saveCity(); window.goRoom("flat");
   });
+}
+// his flat: the bed ends the day (once the ticket's stamped); from day 3 the door has a shortcut to work
+function flatInteract(name) {
+  const f = city.flags, d = today();
+  if (name === "bed") {
+    if (!dayOver()) return say([["", "Not now. There's a ticket in his tray."]]);
+    if (d >= LAST_DAY) {                                   // the envelope: the letter, that night
+      return say([["", "He sits on the bed with the envelope. Brightline. His name, typed."]], () => {
+        f.letter = true; saveCity();
+        checker.run(`rm -rf ${TICKETS.map((t) => `${t.DIR} ${t.STATE}`).join(" ")} /usr/local/bin/${TICKETS[0].CMD} /etc/sudoers.d/drill`).catch(() => {});
+        theLetter();
+      });
+    }
+    return say([["", "The rain on the window. He sleeps."]], () => {
+      f.day = d + 1; city.time = 6 * 60 + 50; saveCity();
+      window.goRoom("flat");
+      setTimeout(() => room().toast(`Day ${d + 1}. 06:50. There'll be a ticket in his tray.`), 700);
+    });
+  }
+  if (name === "work") {
+    if (dayOver()) return say([["", "Done for today. Bed."]]);
+    if (d <= 2) return say([["", "The first time, he walks it: out the door, the station, the train."]]);
+    return say([["", "The 07:52. The bus. The gate."]], () => { city.time = 8 * 60 + 40; saveCity(); window.goRoom("gatehall"); });
+  }
+  if (name === "wardrobe") return say([["", "His other coat. Brightline grey, like everyone's."]]);
+  if (name === "table") return say([["", d === 1 ? "A cup. A chair." : `Day ${d}. A cup. A chair. The same view of the rain.`]]);
 }
 // the letter (P1): he reads it at home that night; then the station, the next morning
 function theLetter() {
@@ -1211,7 +1274,7 @@ function trainingInteract(name) {
   const f = city.flags, toast = (t) => room().toast(t);
   if (name === "supervisor") {
     if (!f.tr_brief) return say(TR_BRIEF, () => { f.tr_brief = true; saveCity(); });
-    if ((f.tr_step || 0) >= RELAY.TOTAL) return toLunch();
+    if (f.tr_tag) return say([["Supervisor", "Your desk, lineman. Office floor, through the door on the left. Desk forty-one. Your ticket's in the tray."]]);
     if (f.tr_torch && city.worn.body !== "coveralls") return say([["Supervisor", "Coveralls, lineman. On. Not in your hand."]]);
     return say([["Supervisor", f.tr_tag ? "The console, lineman." : f.tr_torch ? "Rack 7. The tag." : "The locker. Coveralls, a torch."]]);
   }
@@ -1235,8 +1298,7 @@ function trainingInteract(name) {
   if (name === "console") {
     if (!f.tr_brief) return say([["Supervisor", "Not yet, lineman."]]);
     if (city.worn.body !== "coveralls") return say([["Supervisor", "Not in that coat, lineman. Coveralls."]]);
-    if (!f.tr_tag) return say([["Elias", "...Which folder? It's on rack 7's tag."]]);
-    openShiftTerminal(RELAY);
+    return say([["Supervisor", "That's the night crew's console. Your desk is on the office floor."]]);
   }
 }
 // Lunch: the coffee queue (no shell). A breather, and the regular (Voss) the player will miss in Story 2.
@@ -1249,19 +1311,6 @@ function canteenInteract(name) {
     return say([["Voss", "Oat, no sugar. Beat the queue for once."],
       ["Voss", "Manifest desk after this? Rather you than me."],
       ["", "Voss. Same table, same lunch, every day. You could set a clock by him."]]);
-  }
-}
-// The manifest desk (W2): back on the floor after lunch. Same shell + shift-log, a second (text-processing) list.
-function manifestInteract(name) {
-  const f = city.flags;
-  if (name === "desk") {
-    if (!f.w2_start) { f.w2_start = true; saveCity(); }
-    return openShiftTerminal(MANIFEST_SHIFT);
-  }
-  if (name === "supervisor") {
-    if ((f.w2_step || 0) >= MANIFEST_SHIFT.TOTAL) return endShift();
-    if (!f.w2_start) return say([["Supervisor", "The manifest desk, lineman. The screen's on."]]);
-    return say([["Supervisor", "Finish the lists first."]]);
   }
 }
 let phase = progress.introSeen ? "island" : (progress.phase || "intro");
@@ -1289,6 +1338,7 @@ const game = startGame({
   onTrigger, canExit, onCaught,
   onWatch: officerNotice,
   onEnter: (room, scene) => {
+    if (phase === "training" && room === "gatehall" && city.time < 8 * 60 + 30) { city.time = 8 * 60 + 35; saveCity(); }   // the walk takes the morning
     ambience(AMBIENCE[room] || null, room in INDOORS ? { level: INDOORS[room], muffle: true } : {});
     music(room in MUSIC ? MUSIC[room] : THEME);
     if (room === "inn_room" && !city.flags.found3) {             // found it: the first time the key goes in door 3
@@ -1308,11 +1358,11 @@ const VM_TEST = new URLSearchParams(location.search).has("term");
 if (VM_TEST) {
   const b = document.createElement("button");
   b.id = "vmtest"; b.textContent = "Open terminal (VM test)";
-  b.onclick = () => { b.remove(); ui.openTerminal(); };
+  b.onclick = () => { b.remove(); termForm = null; ui.openTerminal(); };
   document.body.appendChild(b);
 }
 if (VM_TEST) {} else if (phase === "intro") playPrologue(startTraining, { until: "P1" });
-if (!VM_TEST && phase === "training" && city.flags.w2_done) theLetter();   // reloaded during the letter
+if (!VM_TEST && phase === "training" && city.flags.letter) theLetter();   // reloaded during the letter
 if (phase === "crossing") playPrologue(() => { inPrologue = false; holdLantern(); saveCity(); window.goRoom("lighthouse"); }, { from: "P2" });
 
 // E: the bag / inventory (anywhere he's free to move)
@@ -1335,19 +1385,30 @@ const T = (h, m) => h * 60 + m;
 const NIGHT_DONE = { note: true, room: true, called: true, met: true, checkin: true, oldman: true, fisher: true, woke: true, saw: true, slept: true };
 const OVR = { head: null, body: "coveralls", feet: null };   // jumps into the shift: coveralls already on
 const JOURNEY = (time, inv, extra = {}) => ({ time, money: 40, inv: { ...inv }, ...extra });
+// the city act's flags with tickets 1..n done (orientation included)
+const DAYS = (n) => Object.assign({ tr_brief: true, tr_torch: true, tr_tag: true, dayDone: n },
+  ...TICKETS.filter((t) => t.day <= n).map((t) => ({ [t.startFlag]: true, [`${t.flag}_step`]: t.TOTAL, [`${t.flag}_done`]: true })));
 const JUMPS = {
   title:      ["The title card, a brand-new game", null],
   opening:    ["The opening cards (title, cold open, Lantern Isle), then the opening shift", { phase: "intro", room: "concourse" }],
   training:   ["Relay Hall 7: Elias's shift, from the start", { phase: "training", room: "training",
                 city: JOURNEY(T(17, 20), {}, { chapter: "training", flags: {} }) }],
-  drill:      ["The shift at the console (torch read, tag known)", { phase: "training", room: "training",
-                city: JOURNEY(T(17, 35), { torch: 1, coveralls: 1 }, { chapter: "training", worn: OVR, flags: { tr_brief: true, tr_torch: true, tr_tag: true } }) }],
-  lunch:      ["The lunch queue (relay floor done)", { phase: "training", room: "canteen",
-                city: JOURNEY(T(12, 30), { torch: 1, coveralls: 1 }, { chapter: "training", worn: OVR, flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: RELAY.TOTAL, tr_done: true, lunch: true } }) }],
-  manifest:   ["The manifest desk (lunch done)", { phase: "training", room: "manifest",
-                city: JOURNEY(T(13, 5), { torch: 1, coveralls: 1 }, { chapter: "training", worn: OVR, flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: RELAY.TOTAL, tr_done: true, lunch: true, coffee: true } }) }],
-  letter:     ["The end of the shift: the supervisor and the letter", { phase: "training", room: "manifest",
-                city: JOURNEY(T(13, 20), { torch: 1, coveralls: 1 }, { chapter: "training", worn: OVR, flags: { tr_brief: true, tr_torch: true, tr_tag: true, tr_step: RELAY.TOTAL, tr_done: true, lunch: true, coffee: true, w2_start: true, w2_step: MANIFEST_SHIFT.TOTAL } }) }],
+  drill:      ["Day 1 at his desk (orientation done): ticket RH7-0101", { phase: "training", room: "office",
+                city: JOURNEY(T(17, 50), { torch: 1, coveralls: 1 }, { chapter: "training", worn: OVR, flags: { tr_brief: true, tr_torch: true, tr_tag: true, day: 1 } }) }],
+  day2walk:   ["Day 2, 06:50 in his flat: the walk to work (street, station, train, bus, gates)", { phase: "training", room: "flat",
+                city: JOURNEY(T(6, 50), {}, { chapter: "training", flags: { ...DAYS(1), day: 2 } }) }],
+  day2:       ["Day 2 at his desk: ticket RH7-0102 (filing)", { phase: "training", room: "office",
+                city: JOURNEY(T(9, 0), {}, { chapter: "training", flags: { ...DAYS(1), day: 2 } }) }],
+  day3:       ["Day 3, 06:50 in his flat (the shortcut to work)", { phase: "training", room: "flat",
+                city: JOURNEY(T(6, 50), {}, { chapter: "training", flags: { ...DAYS(2), day: 3 } }) }],
+  day4:       ["Day 4 at his desk: ticket RH7-0104 (the locked cabinet)", { phase: "training", room: "office",
+                city: JOURNEY(T(9, 0), {}, { chapter: "training", flags: { ...DAYS(3), day: 4 } }) }],
+  day5:       ["Day 5 at his desk: ticket RH7-0105 (the manifest desk)", { phase: "training", room: "office",
+                city: JOURNEY(T(9, 0), {}, { chapter: "training", flags: { ...DAYS(4), day: 5 } }) }],
+  lunch:      ["The canteen on day 2", { phase: "training", room: "canteen",
+                city: JOURNEY(T(12, 30), {}, { chapter: "training", flags: { ...DAYS(1), day: 2 } }) }],
+  letter:     ["Day 5 done, home: the bed opens the letter", { phase: "training", room: "flat",
+                city: JOURNEY(T(19, 40), {}, { chapter: "training", flags: { ...DAYS(5), day: 5, dayDone: 5 } }) }],
   station:    ["Central Station concourse, 06:52, ₡40, no ticket", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}) }],
   rich:       ["The concourse with ₡500, to try the shop and the bag", { phase: "station", room: "concourse", city: JOURNEY(T(6, 52), {}, { money: 500 }) }],
   gates:      ["The gate hall at 07:09 with a Saltgate ticket (Gate 2 opens at 07:10)", { phase: "station", room: "gates",
@@ -1419,7 +1480,8 @@ if (!BUILD && !new URLSearchParams(location.search).has("jump")) {
   const bar = scr.querySelector("u"), step = scr.querySelector(".bs-step");
   const show = (frac, text) => { bar.style.width = `${Math.round(Math.min(1, frac) * 100)}%`; if (text) step.textContent = text; };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const t0 = performance.now(), late = () => performance.now() - t0 > 150000;
+  let t0 = performance.now();
+  const late = () => performance.now() - t0 > 150000;
   (async () => {
     // 1. the room's pictures and sounds
     for (;;) {
@@ -1432,9 +1494,18 @@ if (!BUILD && !new URLSearchParams(location.search).has("jump")) {
     // 2. Mabel: her saved machine arriving, then her answering on her hidden line. (The first time on a phone, wait
     // for the offline keeper so her machine is kept as it arrives.)
     if (firstTime()) { step.textContent = "Getting ready to play offline"; await offlineReady(); }
+    // the first time: her machine comes onto the phone, with how far along it is (it's big; on mobile data it takes
+    // a few minutes). It doesn't count toward the "too long" limit below.
+    const mb = (b) => (b / 1048576).toFixed(0);
+    const t2 = performance.now();
+    const fresh = await fetchMabel((got, total) => {
+      const f = total ? got / total : 0;
+      show(0.12 + 0.4 * f, total ? `Downloading Mabel · ${Math.round(f * 100)}% · ${mb(got)} of ${mb(total)} MB` : `Downloading Mabel · ${mb(got)} MB`);
+    });
+    if (fresh) t0 += performance.now() - t2;
     emulator.boot();
     while (!late()) {
-      show(0.12 + 0.5 * restoreProg, restoreProg > 0 && restoreProg < 1 ? `Restoring Mabel · ${Math.round(restoreProg * 100)}%` : "Waking Mabel");
+      show((fresh ? 0.52 : 0.12) + (fresh ? 0.1 : 0.5) * restoreProg, restoreProg > 0 && restoreProg < 1 ? `Restoring Mabel · ${Math.round(restoreProg * 100)}%` : "Waking Mabel");
       if (await checker.run("true", 4000).catch(() => false)) break;
       await sleep(1000);
     }

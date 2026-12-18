@@ -7,6 +7,9 @@
 //   starting Mabel, so her machine comes in through here and is kept on the way; the rest follows after loading.
 const VERSION = "__VERSION__";
 const FILES = __FILES__;                       // { "sprites/x.png": "fingerprint", ... }
+const DISKS = __DISKS__;                       // { "build.img": { size, piece, parts: [non-empty piece numbers] } }
+// the CD's pieces come down only if she reads them (she runs from her disk)
+const lazy = (f) => f.startsWith("disk/alpine.iso.");
 const CACHE = "qh-" + VERSION;
 const REVS = "__revs__";                       // in each cache: the fingerprints it holds
 
@@ -48,11 +51,14 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
     const from = old.find((o) => o.revs[f] === rev);
     const kept = from && (await from.c.match(url(f)));
     if (kept) return cache.put(url(f), kept);
+    if (lazy(f)) return;
     const p = fetchInto(cache, f);
     await p;
     return p.kept;
   }));
-  await cache.put(REVS, new Response(JSON.stringify(FILES)));
+  const revs = {};
+  for (const f of Object.keys(FILES)) if (await cache.match(url(f))) revs[f] = FILES[f];
+  await cache.put(REVS, new Response(JSON.stringify(revs)));
 })()));
 
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
@@ -68,20 +74,42 @@ self.addEventListener("message", (e) => {
     const cache = await caches.open(CACHE);
     for (const f of Object.keys(FILES)) {
       if (await cache.match(url(f))) { await markKept(cache, f); continue; }
+      if (lazy(f)) continue;
       try { const p = fetchInto(cache, f); await p; await p.kept; await markKept(cache, f); } catch {}
     }
   })());
 });
 
-// a byte range out of a kept file (audio and video players ask like this)
+// a byte range out of a kept file (audio and video players ask like this). A blob slice reads only that part.
 const ranged = async (req, res) => {
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
   if (!m) return res;
-  const buf = await res.arrayBuffer(), size = buf.byteLength;
-  const start = m[1] ? +m[1] : size - +m[2], end = m[1] && m[2] ? +m[2] : size - 1;
-  return new Response(buf.slice(start, end + 1), { status: 206, headers: {
-    "Content-Type": res.headers.get("Content-Type") || "", "Content-Range": `bytes ${start}-${end}/${size}`,
-    "Content-Length": String(end - start + 1) } });
+  const blob = await res.blob(), size = blob.size;
+  const start = m[1] ? +m[1] : size - +m[2], end = Math.min(size - 1, m[1] && m[2] ? +m[2] : size - 1);
+  return new Response(blob.slice(start, end + 1), { status: 206, headers: {
+    "Content-Type": res.headers.get("Content-Type") || "application/octet-stream",
+    "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) } });
+};
+
+// Mabel's disk or CD, read a range at a time: put together from its pieces (kept, or fetched and kept), with
+// zeros for the empty pieces that were never sent
+const diskRange = async (req, name) => {
+  const d = DISKS[name], cache = await caches.open(CACHE);
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
+  const start = m && m[1] ? +m[1] : 0, end = Math.min(d.size - 1, m && m[2] ? +m[2] : d.size - 1);
+  if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${d.size}` } });
+  const out = new Uint8Array(end - start + 1), have = new Set(d.parts);
+  for (let i = Math.floor(start / d.piece); i * d.piece <= end; i++) {
+    if (!have.has(i)) continue;
+    const f = `disk/${name}.${i}`;
+    let r = await cache.match(url(f));
+    if (!r) { const p = fetchInto(cache, f); r = (await p).clone(); p.kept?.then(() => markKept(cache, f)); }
+    const piece = new Uint8Array(await r.arrayBuffer()), at = i * d.piece;
+    const from = Math.max(start, at), to = Math.min(end, at + piece.length - 1);
+    if (to >= from) out.set(piece.subarray(from - at, to - at + 1), from - start);
+  }
+  return new Response(out, { status: 206, headers: { "Content-Type": "application/octet-stream",
+    "Content-Range": `bytes ${start}-${end}/${d.size}`, "Content-Length": String(out.length) } });
 };
 
 self.addEventListener("fetch", (e) => {
@@ -89,6 +117,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || !req.url.startsWith(self.registration.scope)) return;
   let f = req.url.slice(self.registration.scope.length).split(/[?#]/)[0];
   if (req.mode === "navigate" || f === "") f = "index.html";
+  if (f in DISKS) return e.respondWith(diskRange(req, f));
   if (!(f in FILES)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

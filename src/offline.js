@@ -56,3 +56,32 @@ export function fillOffline() {
   if (ON) registered.then(() => navigator.serviceWorker.controller?.postMessage("fill"));
 }
 if (ON) setTimeout(fillOffline, 45000);                       // also when there was no loading screen (?jump)
+
+// The first time: bring Mabel's machine (52 MB) onto the phone before she starts, showing how far along it is.
+// It comes in through the offline keeper, which stores it; she then starts straight from the phone.
+// onProg(done, total) in bytes (total 0 if unknown). Resolves true once it's kept (or was already).
+export async function fetchMabel(onProg = () => {}, file = "state.bin.zst") {
+  if (!ON) return false;
+  await offlineReady();
+  if (!navigator.serviceWorker.controller) return false;       // no keeper yet: she downloads it herself
+  const href = new URL(file, location.href).href;
+  if (await caches.match(href)) return true;
+  try {
+    const r = await fetch(file);
+    if (!r.ok || !r.body) return false;
+    const total = +r.headers.get("content-length") || 0, rd = r.body.getReader();
+    let done = 0;
+    onProg(0, total);
+    for (;;) {
+      const { done: end, value } = await rd.read();
+      if (end) break;
+      done += value.byteLength;
+      onProg(done, total);
+    }
+    for (let i = 0; i < 40; i++) {                                // the keeper finishes storing it
+      if (await caches.match(href)) return true;
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  } catch {}
+  return false;
+}

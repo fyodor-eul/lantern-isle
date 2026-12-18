@@ -153,6 +153,19 @@ export function setupTouch({ term, emulator, ui }) {
   tclose.id = "tclose"; tclose.type = "button"; tclose.textContent = "✕"; tclose.setAttribute("aria-label", "Close the terminal");
   tclose.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); ui.close(); });
   document.getElementById("terminal-panel").appendChild(tclose);
+  // ⤢ / ⤡: the terminal as a see-through window over the game picture (the game runs on behind it, and the panel
+  // below stays: the shift log, the case, the hotbar), or the whole screen for long output
+  const tmode = document.createElement("button");
+  tmode.id = "tmode"; tmode.type = "button"; tmode.setAttribute("aria-label", "Terminal size");
+  let split = (() => { try { return localStorage.getItem("qh-term") !== "full"; } catch { return true; } })();
+  tmode.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    split = !split;
+    try { localStorage.setItem("qh-term", split ? "split" : "full"); } catch {}
+    fit();
+  });
+  document.getElementById("terminal-panel").appendChild(tmode);
+  tmode.addEventListener("touchend", (e) => e.preventDefault(), { passive: false });   // keep the keyboard up
   // Paste: what the phone's clipboard holds (it may ask once), else what was last copied from the terminal, else a
   // box to paste into by hand. The text goes in as if typed; nothing runs until Enter.
   let clip = "";                                           // the last thing copied from the terminal (below)
@@ -207,23 +220,69 @@ export function setupTouch({ term, emulator, ui }) {
   const shoot = () => window.game?.renderer?.snapshot?.((img) => { if (img?.src) backdrop.style.backgroundImage = `url("${img.src}")`; });
   const startBackdrop = () => { if (shotTimer) return; shoot(); shotTimer = setInterval(shoot, 1500); backdrop.classList.add("on"); };
   const stopBackdrop = () => { clearInterval(shotTimer); shotTimer = null; backdrop.classList.remove("on"); };
+  let lastLayout = "";
   const fit = () => {
     const vv = window.visualViewport, h = vv ? vv.height : innerHeight, top = vv ? vv.offsetTop : 0;
     const open = !panel.classList.contains("hidden");
     document.body.classList.toggle("typing", open);
     // behind the see-through terminal: a picture of the game as it is now, filling the screen (taken when the
     // terminal opens, then every second and a half, so the lantern and the people still move behind the text)
-    if (!open) { stopBackdrop(); return; }
-    startBackdrop();
+    const gameEl = document.getElementById("game"), drawerEl = document.getElementById("drawer");
+    const unpin = () => { gameEl.style.top = ""; drawerEl.style.top = drawerEl.style.bottom = drawerEl.style.height = ""; };
+    if (!open) { stopBackdrop(); document.body.classList.remove("tsplit"); unpin(); lastLayout = ""; return; }
+    if (split) stopBackdrop(); else startBackdrop();
     const KEYS_H = 44;
+    const room = h - KEYS_H;
+    document.body.classList.toggle("tsplit", split);
+    tmode.textContent = split ? "⤢" : "⤡";
+    let ph = room;
+    if (split) {
+      // over the game: the screen stays put and everything fits in what the keyboard leaves. Top: the game picture
+      // (it follows the visible area, so iOS moving the page for an answer box can't slide it away) with the
+      // terminal over it. Under it: the side panel (shift log, case), down to the extra keys. The objective line
+      // and the hotbar step aside while he's at the terminal.
+      ph = Math.round(Math.min(innerWidth * 0.5625, room * 0.55));
+      gameEl.style.top = `${top}px`;
+      drawerEl.style.top = `${top + ph + 4}px`;
+      drawerEl.style.bottom = "auto";
+      drawerEl.style.height = `${Math.max(80, room - ph - 8)}px`;
+      // the size changed (opened, keyboard up or down): the current line back into view in the panel
+      const key = `${ph}|${room}`;
+      if (key !== lastLayout) {
+        lastLayout = key;
+        requestAnimationFrame(() => drawerEl.querySelector("li.now")?.scrollIntoView({ block: "start" }));
+      }
+    } else unpin();
     panel.style.top = `${top}px`;
-    panel.style.height = `${h - KEYS_H}px`;
+    panel.style.height = `${ph}px`;
     keys.style.top = `${top + h - KEYS_H}px`;
     const cw = FONT * 0.6, ch = FONT * 1.18;                // one character of the terminal's monospace
     const cols = Math.max(MIN_COLS, Math.floor((panel.clientWidth - 20) / cw));
-    const rows = Math.max(6, Math.floor((h - KEYS_H - 30 - (document.getElementById("tstrip")?.offsetHeight || 0)) / ch));
+    const rows = Math.max(4, Math.floor((ph - 20 - (document.getElementById("tstrip")?.offsetHeight || 0)) / ch));
     if (cols !== term.cols || rows !== term.rows) term.resize(cols, rows);
   };
+  // an answer box tapped while the terminal is open: keep the page from scrolling (the layout above follows the
+  // visible area instead), and bring the current line into view inside the panel
+  document.addEventListener("focusin", (e) => {
+    if (!document.body.classList.contains("tsplit") || !e.target.matches?.("input, textarea")) return;
+    requestAnimationFrame(() => {
+      if (window.scrollY) window.scrollTo(0, 0);
+      fit();
+      e.target.closest("li")?.scrollIntoView({ block: "nearest" });
+    });
+  });
+  // no AutoFill, no word suggestions, no autocorrect on the game's answer boxes or the terminal (iOS took the case
+  // answer for a name field and offered contacts). Safari ignores autocomplete="off" alone; a "search" name helps.
+  const quiet = (el) => {
+    if (el.dataset.quiet) return;
+    el.dataset.quiet = "1";
+    el.setAttribute("autocomplete", "off"); el.setAttribute("autocorrect", "off");
+    el.setAttribute("autocapitalize", "off"); el.setAttribute("spellcheck", "false");
+    if (el.tagName === "INPUT" && !el.name) el.name = "search_answer";
+  };
+  const quietAll = () => document.querySelectorAll("input:not([data-quiet]), textarea:not([data-quiet])").forEach(quiet);
+  new MutationObserver(quietAll).observe(document.body, { childList: true, subtree: true });
+  quietAll();
   let selecting = false;                                    // a long-press selection is under way (below)
   // swipe up/down to scroll back through the output (the screen itself only scrolls sideways). xterm can only move
   // by whole lines, so between lines the text is slid by hand (a transform on its screen) to follow the finger pixel

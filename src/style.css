@@ -997,3 +997,19 @@ body.booting #drawer [data-reply]::after { content: " · after loading"; color: 
   background: rgba(10, 12, 14, 0.88); color: #cfd8c4; border: 1px solid #3a4a3a; padding: 7px 12px;
   font: 13px monospace; letter-spacing: 0.03em; white-space: nowrap; transition: opacity 0.8s; pointer-events: none; }
 #updnote.gone { opacity: 0; }
+
+/* phones: the terminal as a see-through window over the game picture (touch.js); ⤢ for the whole screen */
+#tmode { display: none; }
+body.mobile #tmode { display: block; position: absolute; top: 12px; right: 60px; z-index: 3; width: 40px; height: 40px;
+  border-radius: 50%; border: 1px solid #4a535b; background: rgba(20, 24, 28, 0.85); color: #e6e6e6; font: 18px/1 monospace; }
+body.mobile #tmode:active { background: #2a3138; }
+body.mobile.tsplit #tclose, body.mobile.tsplit #tmode { top: 8px; width: 34px; height: 34px; font-size: 15px; }
+body.mobile.tsplit #tmode { right: 50px; }
+/* over the game, the rest of the screen stays: the panel, the hotbar (the full-screen rules above hide them) */
+body.mobile.typing.tsplit #drawer { visibility: visible; }
+body.mobile.typing.tsplit #drawer .rp-foot, body.mobile.typing.tsplit #drawer .rp-fine { display: none; }
+body.mobile.tsplit #terminal-panel { padding: 4px 4px 0; }
+body.mobile.tsplit #terminal-panel .crt-screen { border-radius: 4px; background: rgba(4, 6, 8, 0.5);
+  border: 1px solid rgba(120, 140, 150, 0.25); }
+/* a game dialog or note waits behind while he's at the terminal (it's back when the terminal closes) */
+body.mobile.typing #dialog, body.mobile.typing #note { visibility: hidden; }

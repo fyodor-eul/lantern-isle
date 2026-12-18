@@ -1,4 +1,4 @@
-import { DRILL_TOTAL, MANIFEST } from "./drill.js";
+import { ticketOfDay } from "./tickets.js";
 // The journey (opening): clock, departures, wallet, inventory, and the small terminal-style panels
 // for the ticket counter, the kiosk, the departures board and the inventory.
 
@@ -169,18 +169,25 @@ export const city = {
   },
 
   objective(roomKey) {
-    if (this.chapter === "training") {
-      const f = this.flags;
-      if (roomKey === "canteen") return f.coffee ? "Lunch's over. Back to the floor." : "Lunch. The coffee counter's at the far end.";
-      if (roomKey === "manifest") {
-        if ((f.w2_step || 0) < MANIFEST.length) return "The manifest desk. Note each task on the shift log.";
-        return "Lists done. Report to the supervisor.";
+    if (this.chapter === "training") {                        // the city act: one ticket a day (tickets.js)
+      const f = this.flags, day = f.day || 1, t = ticketOfDay(day);
+      if (day === 1 && !f.tr_tag) {                           // the first night's orientation, in the hall
+        if (!f.tr_brief) return "First night. Report to the supervisor.";
+        if (!f.tr_torch) return "Coveralls and a torch: the equipment locker.";
+        if (this.worn?.body !== "coveralls") return "Coveralls on: the bag, Wear.";
+        return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
       }
-      if (!f.tr_brief) return "Start of shift. Report to the supervisor.";
-      if (!f.tr_torch) return "Get a torch from the equipment locker.";
-      if (!f.tr_tag) return "Read the tag on rack 7. Too dark: hold the torch and switch it on.";
-      if ((f.tr_step || 0) < DRILL_TOTAL) return "The console. Note each task on the shift log.";
-      return "Relay floor done. Report to the supervisor.";
+      const open = t && !f[`${t.flag}_done`];
+      if (!open) return roomKey === "flat" ? "Done for the day. Bed." : "Done for the day. Home: the coat rack on the office floor.";
+      if (roomKey === "office") {
+        if (!f[t.startFlag]) return `Day ${day}. Your desk: today's ticket is in the tray.`;
+        if ((f[`${t.flag}_step`] || 0) >= t.TOTAL) return `${t.id} done. Stamp it at your desk.`;
+        return `${t.id} · ${t.title}. Work it at your desk; note each line on the shift log.`;
+      }
+      if (roomKey === "flat") return day === 2 ? `Day ${day}. Work: out the door, the station, the train.` : `Day ${day}. Work: Go to work, by the door.`;
+      if (roomKey === "training") return "Your desk: the office floor, through the door on the left.";
+      if (roomKey === "canteen") return "Lunch. Then back to the floor.";
+      return `Day ${day}. To work: Relay Hall 7, the office floor.`;
     }
     if (this.chapter === "saltgate") {
       const f = this.flags;

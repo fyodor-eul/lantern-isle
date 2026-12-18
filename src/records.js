@@ -4,7 +4,7 @@
 // Both are worked out from where the story is (city flags, phase, puzzle step), so they are always right,
 // also after jump(). To add one: add a line below with a `when` test.
 import "@fontsource/patrick-hand/400.css";
-import { DRILL_TOTAL, PARTS, MANIFEST, M_PARTS } from "./drill.js";
+import { TICKETS } from "./tickets.js";
 import { ITEMS } from "./city.js";
 
 // s = { city, phase, step, steps, town }  (step: puzzles solved in Chapter 1, steps: how many there are)
@@ -18,56 +18,42 @@ const training = (s) => s.phase === "training";
 // steps: the small actions under an order, [label, done, info?] (info: a longer explanation, opened by tapping the step) (shown as a list that opens under it)
 const later = (s) => s.city.chapter === "saltgate" || island(s) || s.phase === "crossing";
 const ORDERS = [
-  { id: "drill", steps: (s) => {
-      const f = s.city.flags, n = f.tr_done || !training(s) ? DRILL_TOTAL : f.tr_step || 0, done = f.tr_done || !training(s);
-      const end = (k) => (PARTS[k + 1]?.at ?? DRILL_TOTAL);                // where part k ends
-      const PART_INFO = [
-        "pwd: where you are. cd <folder>: go there (the folder is on rack 7's tag, also in Notes). ls: what's in it. cat <file>: read it.",
-        "ls -a: hidden files too. ls -l: owner, permissions, date. mkdir: make a folder. cp: copy (cp -p keeps date and permissions; sudo cp -a keeps the owner too). mv: move or rename. rm: delete (no undo).",
-        "tail: the last lines of a file. grep: only the lines that match. | sends one command's output into the next. wc -l: count lines. grep -v: the lines that don't match.",
-        "chmod +x: make a file runnable; ./file runs it. find: search for a file by name. sed -i: replace text in a file. awk: work with columns. nano: an editor.",
-      ];
+  // the city act: the first night's orientation, then one order per ticket (one a day: tickets.js)
+  { id: "orientation", steps: (s) => {
+      const f = s.city.flags, done = !training(s) || (f.day || 1) > 1 || f.t1_start;
       return [["Report to the supervisor", done || f.tr_brief, "The grey-haired man by the door, at the left end of the hall. Walk up to him and press [I]."],
         ["Coveralls and a torch: the equipment locker", done || f.tr_torch, "The tall locker at the far right end of the hall. Both go into your inventory."],
-        ["Put the coveralls on", done || (f.tr_torch && s.city.worn?.body === "coveralls"), "Open the bag ([E]), pick the coveralls, Wear. They go on the Body slot. No coveralls, no console."],
-        ["Read rack 7's tag (torch on)", done || f.tr_tag, "Rack 7 is in the dark, right of the console. Hold the torch and switch it on with a double-tap or [F]. Then press [I] at the rack. The tag names the night's folder."],
-        ...PARTS.map((p, k) => [`Part ${k + 1}: ${p.title.toLowerCase()} (${end(k) - p.at} lines)`, n >= end(k),
-          `At the console. The tasks are on the Shift Log (Shift log tab): answer lines you write in and press Enter; action lines tick themselves when the change is made. ${PART_INFO[k]}`]),
-        ["Report back to the supervisor", done, "Back to the left end of the hall. Press [I] by him."]];
+        ["Put the coveralls on", done || (f.tr_torch && s.city.worn?.body === "coveralls"), "Open the bag ([E]), pick the coveralls, Wear. They go on the Body slot."],
+        ["Read rack 7's tag (torch on)", done || f.tr_tag, "Rack 7 is in the dark, right of the console. Hold the torch and switch it on with a double-tap or [F]. Then press [I] at the rack. The tag names the drill folder."],
+        ["Your desk: the office floor", done, "Through the door at the left end of the hall. Desk 41, with the ticket in its tray: press [I]."]];
     },
-    title: "Shift on the relay floor, Relay Hall 7", detail: (s) => {
+    title: "First night: Relay Hall 7", detail: (s) => {
       const f = s.city.flags;
-      if (!training(s) || f.tr_done) return `Clean shift. ${DRILL_TOTAL} of ${DRILL_TOTAL}.`;
+      if (!training(s) || (f.day || 1) > 1 || f.t1_start) return "Shown round. A desk of his own.";
       if (!f.tr_brief) return "Report to the supervisor.";
       if (!f.tr_torch) return "Coveralls and a torch: the equipment locker.";
       if (s.city.worn?.body !== "coveralls") return "Coveralls on: the bag, Wear.";
-      if (!f.tr_tag) return "The night's folder is written on rack 7's tag. It's dark there: torch.";
-      const n = f.tr_step || 0;
-      if (n < DRILL_TOTAL) return `Console: line ${n + 1} of ${DRILL_TOTAL}, part ${PARTS.filter((p) => p.at <= n).length} of ${PARTS.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
-      return "Done. Report to the supervisor.";
-    }, state: (s) => (training(s) && !s.city.flags.tr_done ? "open" : "done") },
-  { id: "manifest", steps: (s) => {
-      const f = s.city.flags, done = f.w2_done || !training(s), n = done ? MANIFEST.length : f.w2_step || 0;
-      const end = (k) => (M_PARTS[k + 1]?.at ?? MANIFEST.length);
-      const PART_INFO = [
-        "cut -d, -fN picks column N. sort -u keeps each once. uniq -c counts each (after sort). wc -l counts lines. awk sums or filters columns (NR>1 skips the header).",
-        "awk with gsub/tolower tidies a field; sed -E swaps the date pieces round; awk '!seen[$0]++' drops repeated lines. Write to /tmp/m, then mv it back over the file.",
-      ];
-      return [["Lunch: tap the coffee counter", done || f.coffee, "The canteen, far end. No shell — it's a break. (The line barely moves.)"],
-        ["Back to the manifest desk", done || f.w2_start, "Left end of the canteen: Back to the floor. Then the desk in the hall, press [I]."],
-        ...M_PARTS.map((p, k) => [`Part ${k + 1}: ${p.title.toLowerCase()} (${end(k) - p.at} tasks)`, n >= end(k),
-          `At the manifest desk. Tasks are on the Shift Log (Shift log tab): answers you write in and press Enter; tidy-ups tick themselves when the file changes. ${PART_INFO[k]}`]),
-        ["Report to the supervisor", done, "The supervisor at the left end of the hall. Press [I] by him."]];
+      if (!f.tr_tag) return "The drill folder is written on rack 7's tag. It's dark there: torch.";
+      return "Your desk: the office floor, through the door on the left.";
+    }, state: (s) => (training(s) && (s.city.flags.day || 1) === 1 && !s.city.flags.t1_start ? "open" : "done") },
+  ...TICKETS.map((t) => ({ id: t.key, steps: (s) => {
+      const f = s.city.flags, over = !training(s) || (f.day || 1) > t.day, n = over ? t.TOTAL : f[`${t.flag}_step`] || 0;
+      const fin = over || f[`${t.flag}_done`];
+      return [["Read it: the tray at your desk", fin || !!f[t.startFlag], "The office floor, desk 41. Press [I] at the desk: the ticket, then the terminal."],
+        ...t.DRILL.map((d, i) => [`${d.label} (${d.how})`, n > i,
+          d.kind === "answer" ? "Find it in the terminal, write it on its line in the Shift log tab, press Enter." : "Do it in the terminal. The line ticks itself when the change is made."]),
+        ["Stamp it at your desk", fin, "All lines done: press [I] at the desk again."],
+        ["Home, and to bed", over, "The coat rack by the office door takes him home. The bed ends the day."]];
     },
-    title: "Manifest desk, Relay Hall 7", detail: (s) => {
-      const f = s.city.flags;
-      if (!training(s) || f.w2_done) return `Done. ${MANIFEST.length} of ${MANIFEST.length}.`;
-      if (!f.w2_start) return "Lunch first, then the manifest desk.";
-      const n = f.w2_step || 0;
-      return `Manifest desk: task ${n + 1} of ${MANIFEST.length}. Work in the terminal; note it on the Shift Log (Shift log tab).`;
+    title: `Ticket ${t.id} · ${t.title}`, detail: (s) => {
+      const f = s.city.flags, over = !training(s) || (f.day || 1) > t.day;
+      if (over || f[`${t.flag}_done`]) return `Day ${t.day}. Stamped. ${t.TOTAL} of ${t.TOTAL}.`;
+      if (!f[t.startFlag]) return `Day ${t.day}. In the tray at desk 41, office floor.`;
+      const n = f[`${t.flag}_step`] || 0;
+      return n >= t.TOTAL ? "Every line done. Stamp it at your desk." : `Line ${n + 1} of ${t.TOTAL}. Work in the terminal; note it on the Shift log.`;
     },
-    when: (s) => training(s) && (s.city.flags.lunch || s.city.flags.w2_start || s.city.flags.w2_done),
-    state: (s) => (s.city.flags.w2_done ? "done" : "open") },
+    when: (s) => !training(s) || (s.city.flags.day || 1) >= t.day,
+    state: (s) => (training(s) && (s.city.flags.day || 1) === t.day && !s.city.flags[`${t.flag}_done`] ? "open" : "done") })),
   { id: "ticket", steps: (s) => {
       const t = ticketDone(s), at = t || s.city.flags.counter;
       return [["Go to the ticket counter", at, "Central Station, the left end of the concourse: the windows under the \u25be Ticket counter sign."],
@@ -118,10 +104,10 @@ export function workOrders(s) {
 // [id, thread, text, when]. One or two lines each, in his voice. Facts, never answers.
 const NOTES = [
   ["tag", "The shift", "Shift files: /tmp/drill. (Rack 7's tag.)", (s) => s.city.flags.tr_tag],
-  ["r14", "The shift", "Shift log: relay R-14 failed. No carrier.", (s) => (s.city.flags.tr_step || 0) >= 3],
-  ["d0305", "The shift", "Shift log: one line that isn't a relay. A login, 03:05. “Floor noise. Leave it.”", (s) => (s.city.flags.tr_step || 0) >= 16],
+  ["r14", "The shift", "Shift log: relay R-14 failed. No carrier.", (s) => (s.city.flags.t1_step || 0) >= 3 || (s.city.flags.day || 1) > 1 || !training(s)],
+  ["d0305", "The shift", "Shift log: one line that isn't a relay. A login, 03:05. Nobody on the floor answers.", (s) => (s.city.flags.t3_step || 0) >= 4 || (s.city.flags.day || 1) > 3 || !training(s)],
   ["lunch", "The shift", "Lunch queue. Voss, three ahead, same as every day. Screens: CONSENT 99.8%. An officer walks the line and the talk stops.", (s) => s.city.flags.coffee],
-  ["manifest", "The shift", "Manifest desk: tidy the columns, not what's in them. cut, sort, uniq, awk, sed. The bakery will be more of the same.", (s) => (s.city.flags.w2_step || 0) >= 1],
+  ["manifest", "The shift", "Manifest desk: tidy the columns, not what's in them. cut, sort, uniq, awk, sed. The bakery will be more of the same.", (s) => (s.city.flags.t5_step || 0) >= 1],
   ["assign", "The assignment", "Reassigned to Lantern Isle. Anomaly report 7-L/0312: someone tampers with the relay, Mabel, at 03:05, every night. Find who. Report.", (s) => !training(s)],
   ["ticket", "The assignment", "Ticket to Saltgate. One way.", (s) => !training(s) && ticketDone(s)],
   ["note", "Ines", "A note in my coat pocket. Her handwriting. “The alley behind the fish market. Eight.”", (s) => s.city.flags.note],
@@ -178,7 +164,7 @@ export function openFieldNotes(entries, fresh = new Set(), done) {
 const CITED = { smoke: "smoking", torch: "torch, lit room", umbrella: "umbrella, indoors" };
 export function profile(s) {
   const f = s.city.flags, c = s.city;
-  const assignment = training(s) && !f.w2_done ? "Relay floor, Hall 7"
+  const assignment = training(s) && !f.letter ? "Relay Hall 7 · office floor, desk 41"
     : island(s) ? "Lantern Isle · case 7-L/0312"
     : "Reassigned: Lantern Isle · 7-L/0312";
   const lodging = island(s) ? "The lighthouse, Lantern Isle"
