@@ -127,49 +127,49 @@ export function startGame({ ui, onInteract, activity = { last: 0 }, dark = false
     }
 
     preload() {
-      this.load.spritesheet("walk", "/sprites/keeper_walk.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.spritesheet("jump", "/sprites/keeper_jump.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.image("stand", "/sprites/keeper_south-east.png");                // island: lantern hand out, other hand in pocket
-      this.load.image("stand_city", "/sprites/keeper_south-east_pockets.png");  // city: both hands in his pockets
-      this.load.image("stand_hold", "/sprites/keeper_south-east_hold.png");     // elbow bent, holding something up
-      this.load.spritesheet("cig_light", "/sprites/keeper_light.png", { frameWidth: 84, frameHeight: 84 });   // forearm up / hands cupped at his mouth
-      this.load.spritesheet("cig_stub", "/sprites/keeper_stub.png", { frameWidth: 84, frameHeight: 84 });     // dropping it / foot on it
-      this.load.spritesheet("cig_light_umb", "/sprites/keeper_light_umb.png", { frameWidth: 84, frameHeight: 84 });   // the same, umbrella up
-      this.load.spritesheet("cig_stub_umb", "/sprites/keeper_stub_umb.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.spritesheet("walk_hold", "/sprites/keeper_walk_hold.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.spritesheet("walk_city", "/sprites/keeper_walk_pockets.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk", "sprites/keeper_walk.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("jump", "sprites/keeper_jump.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.image("stand", "sprites/keeper_south-east.png");                // island: lantern hand out, other hand in pocket
+      this.load.image("stand_city", "sprites/keeper_south-east_pockets.png");  // city: both hands in his pockets
+      this.load.image("stand_hold", "sprites/keeper_south-east_hold.png");     // elbow bent, holding something up
+      this.load.spritesheet("cig_light", "sprites/keeper_light.png", { frameWidth: 84, frameHeight: 84 });   // forearm up / hands cupped at his mouth
+      this.load.spritesheet("cig_stub", "sprites/keeper_stub.png", { frameWidth: 84, frameHeight: 84 });     // dropping it / foot on it
+      this.load.spritesheet("cig_light_umb", "sprites/keeper_light_umb.png", { frameWidth: 84, frameHeight: 84 });   // the same, umbrella up
+      this.load.spritesheet("cig_stub_umb", "sprites/keeper_stub_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_hold", "sprites/keeper_walk_hold.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_city", "sprites/keeper_walk_pockets.png", { frameWidth: 84, frameHeight: 84 });
       // the same three poses + his far arm forward, holding the umbrella up (both hands busy)
-      this.load.image("stand_city_umb", "/sprites/keeper_south-east_pockets_umb.png");
-      this.load.image("stand_hold_umb", "/sprites/keeper_south-east_hold_umb.png");
-      this.load.image("stand_umb", "/sprites/keeper_south-east_umb.png");
-      this.load.spritesheet("walk_city_umb", "/sprites/keeper_walk_pockets_umb.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.spritesheet("walk_hold_umb", "/sprites/keeper_walk_hold_umb.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.spritesheet("walk_umb", "/sprites/keeper_walk_umb.png", { frameWidth: 84, frameHeight: 84 });
-      this.load.image("back", "/sprites/keeper_north-east.png");
-      if (!this.textures.exists("fig_tobias")) this.load.image("fig_tobias", "/sprites/cast/tobias/south-west.png");
+      this.load.image("stand_city_umb", "sprites/keeper_south-east_pockets_umb.png");
+      this.load.image("stand_hold_umb", "sprites/keeper_south-east_hold_umb.png");
+      this.load.image("stand_umb", "sprites/keeper_south-east_umb.png");
+      this.load.spritesheet("walk_city_umb", "sprites/keeper_walk_pockets_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_hold_umb", "sprites/keeper_walk_hold_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.spritesheet("walk_umb", "sprites/keeper_walk_umb.png", { frameWidth: 84, frameHeight: 84 });
+      this.load.image("back", "sprites/keeper_north-east.png");
+      if (!this.textures.exists("fig_tobias")) this.load.image("fig_tobias", "sprites/cast/tobias/south-west.png");
       // the same sheets in the relay-floor coveralls (sprites/ovr/): <key>__ovr, used while he wears them (dress())
       for (const [k, f, sheet] of OVR_SHEETS) {
         if (this.textures.exists(`${k}__ovr`)) continue;
-        if (sheet) this.load.spritesheet(`${k}__ovr`, `/sprites/ovr/${f}.png`, { frameWidth: 84, frameHeight: 84 });
-        else this.load.image(`${k}__ovr`, `/sprites/ovr/${f}.png`);
+        if (sheet) this.load.spritesheet(`${k}__ovr`, `sprites/ovr/${f}.png`, { frameWidth: 84, frameHeight: 84 });
+        else this.load.image(`${k}__ovr`, `sprites/ovr/${f}.png`);
       }
-      this.load.image("lantern", "/sprites/lantern.png");
+      this.load.image("lantern", "sprites/lantern.png");
       preloadNPCs(this);
-      for (const id of Object.keys(ITEMS)) this.load.image(`icon_${id}`, `/items/${id}.png`);   // hotbar icons
-      for (const id of HELD_ITEMS) this.load.image(`held_${id}`, `/items/held_${id}.png`);       // in his hand
-      this.load.image("umbrella_open", "/items/umbrella_open.png");
-      for (const v of ["side", "34", "back"]) this.load.image(`cap_${v}`, `/items/cap_${v}.png`);   // the sailor's cap, worn
-      this.load.image("umbrella_front", "/items/umbrella_front.png");
-      this.load.image("suitcase", "/items/suitcase.png");               // his one bag, while he's travelling   // held up by his far hand, in front of him
-      this.load.image("fig_ines", "/sprites/cast/ines/west.png");          // drawn as a silhouette
+      for (const id of Object.keys(ITEMS)) this.load.image(`icon_${id}`, `items/${id}.png`);   // hotbar icons
+      for (const id of HELD_ITEMS) this.load.image(`held_${id}`, `items/held_${id}.png`);       // in his hand
+      this.load.image("umbrella_open", "items/umbrella_open.png");
+      for (const v of ["side", "34", "back"]) this.load.image(`cap_${v}`, `items/cap_${v}.png`);   // the sailor's cap, worn
+      this.load.image("umbrella_front", "items/umbrella_front.png");
+      this.load.image("suitcase", "items/suitcase.png");               // his one bag, while he's travelling   // held up by his far hand, in front of him
+      this.load.image("fig_ines", "sprites/cast/ines/west.png");          // drawn as a silhouette
       for (const [key, r] of Object.entries(CITY_ROOMS)) if (r.bg) {
         const art = r.bg === true ? key : r.bg;           // bg: "gatehall" -> rooms can share a painting
-        if (!this.textures.exists(`room_${art}`)) this.load.image(`room_${art}`, `/rooms/${art}.png`);
-        if (r.dayArt && !this.textures.exists(`room_${r.dayArt}`)) this.load.image(`room_${r.dayArt}`, `/rooms/${r.dayArt}.png`);
+        if (!this.textures.exists(`room_${art}`)) this.load.image(`room_${art}`, `rooms/${art}.png`);
+        if (r.dayArt && !this.textures.exists(`room_${r.dayArt}`)) this.load.image(`room_${r.dayArt}`, `rooms/${r.dayArt}.png`);
       }
       for (const name of ["desk", "mabel", "corkboard", "shelf_binders", "fusebox", "clock", "partition", "door",
                           "tidechart", "islandmap", "barometer", "oilskin", "jarshelf", "calendar"]) {
-        this.load.image(name, `/props/${name}.png`);
+        this.load.image(name, `props/${name}.png`);
       }
     }
 

@@ -44,7 +44,7 @@ for (const ev of ["keydown", "pointerdown", "touchstart"]) window.addEventListen
 function load(name) {
   if (!buffers.has(name)) {
     const tryFile = async (ext) => {
-      const res = await fetch(`/audio/${name}.${ext}`);
+      const res = await fetch(`audio/${name}.${ext}`);
       if (!res.ok) throw new Error(res.status);
       return await ctx.decodeAudioData(await res.arrayBuffer());
     };

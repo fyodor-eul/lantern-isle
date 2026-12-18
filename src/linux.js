@@ -39,18 +39,18 @@ export function startLinux() {
       if (real) return;
       term.write(BUILD ? "BUILD MODE: booting fresh...\r\n" : "Waking Mabel...\r\n");
       real = new V86({
-        wasm_path: "/v86/v86.wasm",
+        wasm_path: "v86/v86.wasm",
         memory_size: 128 * 1024 * 1024,
         vga_memory_size: 8 * 1024 * 1024,
-        bios: { url: "/v86/seabios.bin" },
-        vga_bios: { url: "/v86/vgabios.bin" },
-        cdrom: { url: "/alpine.iso", async: true },
-        hda: { url: "/build.img", async: true },
+        bios: { url: "v86/seabios.bin" },
+        vga_bios: { url: "v86/vgabios.bin" },
+        cdrom: { url: "alpine.iso", async: true },
+        hda: { url: "build.img", async: true },
         boot_order: 0x213,
         uart1: true,
         disable_keyboard: true,   // the game and xterm.js handle the keyboard
         disable_mouse: true,      // don't grab the mouse or block right-click
-        ...(BUILD ? {} : { initial_state: { url: "/state.bin.zst" } }),
+        ...(BUILD ? {} : { initial_state: { url: "state.bin.zst" } }),
         // the same network card in every mode (a snapshot only restores into the hardware it was saved with):
         // virtio, connected to a relay only in ?build&net
         net_device: { type: "virtio", ...(NET ? { relay_url: NET } : {}) },

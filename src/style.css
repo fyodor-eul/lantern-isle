@@ -991,3 +991,9 @@ body.booting .rp-case .rp-in, body.booting #drawer [data-reply] { opacity: 0.4; 
 .rp-wait { display: none; }
 body.booting .rp-case .rp-wait { display: block; margin-top: 3px; color: #8a6d3b; font: 12px monospace; }
 body.booting #drawer [data-reply]::after { content: " · after loading"; color: #8a6d3b; font: 12px monospace; }
+
+/* "Update ready" (offline.js) */
+#updnote { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 300;
+  background: rgba(10, 12, 14, 0.88); color: #cfd8c4; border: 1px solid #3a4a3a; padding: 7px 12px;
+  font: 13px monospace; letter-spacing: 0.03em; white-space: nowrap; transition: opacity 0.8s; pointer-events: none; }
+#updnote.gone { opacity: 0; }

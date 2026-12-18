@@ -133,7 +133,7 @@ export function setupTouch({ term, emulator, ui }) {
     slots.forEach((b, i) => {
       const id = city.slots[i], has = id && city.has(id);
       const img = b.querySelector("img");
-      if (has) { if (!img.src.endsWith(`/items/${id}.png`)) img.src = `/items/${id}.png`; img.style.visibility = "visible"; }
+      if (has) { if (!img.src.endsWith(`items/${id}.png`)) img.src = `items/${id}.png`; img.style.visibility = "visible"; }
       else img.style.visibility = "hidden";
       b.querySelector("i").textContent = has && city.inv[id] > 1 ? city.inv[id] : "";
       b.title = has ? ITEMS[id]?.name || id : "";

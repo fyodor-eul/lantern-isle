@@ -17,7 +17,7 @@ export const EDITIONS = {
         kicker: "Ministry of Harmony",
         headline: "CONSENT RATE REACHES 99.8%",
         deck: "“A City That Agrees,” Says Minister. Remaining 0.2% “Being Helped.”",
-        photo: { src: "/items/paper_photo1.png", caption: "Retrieval Unit 14 assists citizens on Block Nine. (Ministry photograph)" },
+        photo: { src: "items/paper_photo1.png", caption: "Retrieval Unit 14 assists citizens on Block Nine. (Ministry photograph)" },
         lead: [
           "The Ministry of Harmony announced yesterday that consent across all city departments has reached ninety-nine point eight per cent, the highest figure since records began on Day One.",
           "“Every form signed is a voice heard,” the Minister told a full chamber. “A city that agrees is a city that is safe.” Officials confirmed that the remaining citizens are receiving every assistance, and that retrieval units are on hand to help.",

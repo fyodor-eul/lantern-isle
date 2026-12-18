@@ -123,7 +123,7 @@ function render(force = false) {
     const p = profile(s);
     const rows = (list) => list.map(([k, v]) => `<div class="pf-row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("");
     html = `<div class="pf-card"><div class="pf-head"><span>BRIGHTLINE · PERSONNEL</span><span>P-1</span></div>` +
-      `<div class="pf-top"><div class="pf-photo"><img src="/portraits/keeper.png" alt=""></div>` +
+      `<div class="pf-top"><div class="pf-photo"><img src="portraits/keeper.png" alt=""></div>` +
       `<div class="pf-id"><div class="pf-name">ELIAS</div><div class="pf-sub">Relay lineman · Hall 7</div><div class="pf-stamp">ALWAYS ON</div></div></div>` +
       `<h5>Record</h5>${rows(p.record.filter(([k]) => k !== "Name" && k !== "Consent"))}` +
       `<h5>Now</h5>${rows(p.now)}` +

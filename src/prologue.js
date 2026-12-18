@@ -5,23 +5,23 @@ import { faceFor } from "./portraits.js";
 // A page is a list of lines. A plain string is narration; ["Name", "text"] is someone speaking.
 // { letter: "..." } shows a handwritten letter instead.
 const SCENES = [
-  { id: "P0", img: "/locations/title.png", title: true },
+  { id: "P0", img: "locations/title.png", title: true },
 
   // Cold open: the anomaly itself, before anyone explains anything. Black cards, no names.
-  { id: "C", img: "/locations/coldopen.png", pages: [
+  { id: "C", img: "locations/coldopen.png", pages: [
     ["Night. A lighthouse at the edge of the map.", "Inside, an old relay machine hums, passing everything along. Every light steady."],
     ["03:05.", "A line scrolls up its screen.", "LOGIN: WEATHER STATION."],
     ["The weather station has been dead for years."],
     ["03:35. The line is gone. Every light steady again.", "As if someone switched it off."],
   ] },
 
-  { id: "P0.4", img: "/locations/island.png", pages: [
+  { id: "P0.4", img: "locations/island.png", pages: [
     ["Far from the city, at the very edge of the Grid, lies Lantern Isle.", "Two hundred people. One street. One ferry. One cable under the sea.",
      "And one old machine, Mabel, humming in the lighthouse, passing everything along."],
     ["For forty years, nothing went wrong.", "This spring, everything started to. And Brightline announced Upgrade Day."],
   ] },
 
-  { id: "P1", img: "/locations/flat.png", pages: [
+  { id: "P1", img: "locations/flat.png", pages: [
     ["LINEMAN ELIAS, RELAY HALL 7. REASSIGNMENT.", "DEPARTMENT 7-L (LANTERN ISLE). ANOMALY REPORT 7-L/0312: REPEATED TAMPERING WITH RELAY \"MABEL\", 03:05, NIGHTLY.",
      "IDENTIFY THE PERSON RESPONSIBLE. REPORT. A NEW KEEPER WILL ACCOMPANY YOU.",
      "TRAVEL: CENTRAL STATION, TRAIN TO SALTGATE (COAST). CROSSING ARRANGED FROM SALTGATE."],
@@ -32,7 +32,7 @@ const SCENES = [
     ["06:50 the next morning. Central Station."],
   ] },
 
-  { id: "P2", img: "/locations/crossing.png", pages: [
+  { id: "P2", img: "locations/crossing.png", pages: [
     ["The ferry never came. A fisherman took them instead."],
     [["Tobias", "Tobias. The new keeper. I'm, um. I've read everything about Lantern Isle, Lineman. All forty pages."],
      ["Elias", "Then you know more than me."], ["Tobias", "...I don't think that's true, sir."]],
@@ -44,7 +44,7 @@ const SCENES = [
      ["Bram", "...You ask a lot of questions for someone who doesn't answer any, Ministry."]],
   ] },
 
-  { id: "P3", img: "/locations/pier.png", pages: [
+  { id: "P3", img: "locations/pier.png", pages: [
     [["Marta", "You must be the new keeper! Oh, you're soaked. Here, bread, still warm. Ines always forgot to eat."],
      ["Tobias", "Oh! Thank you, ma'am. That's very kind."], ["Marta", "Kind nothing, you're skin and bones. And you, love?"]],
     [["Elias", "Elias. From the Ministry."], "A small silence on the pier.",
@@ -60,7 +60,7 @@ const SCENES = [
     ["At the top of the street, the screen in the square glowed:", "UPGRADE DAY: 30 DAYS. ALWAYS ON."],
   ] },
 
-  { id: "P4", img: "/locations/lighthouse_outside.png", pages: [
+  { id: "P4", img: "locations/lighthouse_outside.png", pages: [
     ["The door was unlocked. Inside: dust, the hum of old fans, and darkness."],
     [["Tobias", "The regulations say the keeper lights the... oh. You've got it."]],
   ] },
@@ -69,18 +69,18 @@ const SCENES = [
 // --- Kept, not played in the opening -----------------------------------------------------------------
 // The world and Elias's repeating days open STORY 2 (he's back in the city; now the player sees it).
 export const STORY2_OPENING = [
-  { id: "P0.1", img: "/locations/city.png", pages: [
+  { id: "P0.1", img: "locations/city.png", pages: [
     ["After the dark years, Brightline brought the light back.", "Light, and order, and safety. And the Grid, to keep it all connected."],
     ["Every door. Every letter. Every step. Recorded.", "The machines keep the Grid growing. Nobody looks up at them anymore."],
     ["ALWAYS ON."],
   ] },
 
-  { id: "P0.2", img: "/locations/workers.png", pages: [
+  { id: "P0.2", img: "locations/workers.png", pages: [
     ["Everyone works for Brightline. Everyone wears the coat.", "Scan in. Work. Scan out. Sleep.", "Scan in. Work. Scan out. Sleep."],
     ["Nobody complains. Complaints are recorded too."],
   ] },
 
-  { id: "P0.3", img: "/locations/relay_hall.png", pages: [
+  { id: "P0.3", img: "locations/relay_hall.png", pages: [
     ["DAY 2,191", "06:00. Wake.", "06:20. Coat. Shirt. Tie. Armband.", "06:40. Tram. Scan."],
     ["07:00. Relay Hall 7. Forty faults in the queue.", "Fix them. Don't read what passes through."],
     [["Supervisor", "Lineman. Your fault rate is excellent. Your curiosity rate is also noted."], ["Elias", "Yes, supervisor."]],
@@ -94,7 +94,7 @@ export const STORY2_OPENING = [
 ];
 // Ines sending the report (cut: the assignment says she reported it; she first appears in the Saltgate alley).
 export const CUT = [
-  { id: "P0.5", img: "/locations/ines_night.png", faces: { ines: "ines_silhouette" }, pages: [
+  { id: "P0.5", img: "locations/ines_night.png", faces: { ines: "ines_silhouette" }, pages: [
     ["3:05 a.m. Again.", "A line scrolls up the screen: a login from the weather station. A machine that has been dead for years."],
     [["Ines", "There you are."], ["Ines", "Someone's in you, Mabel."]],
     ["She opened the anomaly form. Location. Time. Suspected tampering.", "Her cursor rested on SEND for a long time."],
@@ -114,7 +114,7 @@ export function playPrologue(done, { from = "P0", until = null } = {}) {
   const first = SCENES.findIndex((s) => s.id === from);
   const end = until ? SCENES.findIndex((s) => s.id === until) : SCENES.length;
   for (const s of SCENES) if (s.img) new Image().src = s.img;   // preload
-  for (const f of ["keeper", "bram", "marta", "rowan", "tobias", "ines_silhouette"]) new Image().src = `/portraits/${f}.png`;
+  for (const f of ["keeper", "bram", "marta", "rowan", "tobias", "ines_silhouette"]) new Image().src = `portraits/${f}.png`;
 
   const root = document.createElement("div");
   root.id = "prologue";

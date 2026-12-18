@@ -40,6 +40,7 @@ export const ITEMS = {
   notebook:   { name: "Ines's notebook", desc: "Hers. Never filed." },
   fieldnotes: { name: "Field notes", desc: "His own. Brightline-issue grey, squared paper, small block letters. What he notices, not what he reports." },
   lantern:    { name: "Lantern", desc: "The keeper's lantern. Sticks in the cold. Hit it twice, gently." },
+  coveralls:  { name: "Coveralls", desc: "Brightline navy. Cotton, a zip to the throat, the hall's number on the chest. Floor staff wear them on the floor. Wear it: it goes on the Body slot." },
   cap:        { name: "Sailor's cap", desc: `Black wool, a brass button, an anchor on the badge. The old man's spare. Wear it: it goes on the Head slot.` },
   torch:      { name: "Torch", desc: `Electric. Brightline issue. A cold white beam. ${USE_KEY} to switch it on.`, price: 15 },
 };
@@ -50,9 +51,9 @@ export const CANTEEN = ["americano", "latte", "espresso", "coffee", "sandwich", 
 const hhmm = (m) => { m = ((Math.floor(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 
 // --- what he can wear: the item -> the slot it goes on. Worn things leave the hotbar and the bag grid
-// (like armour in Minecraft) and sit in their own slots in the bag: Head, Coat, Boots.
-export const WEAR = { cap: "head" };
-export const WORN_SLOTS = [["head", "Head"], ["body", "Coat"], ["feet", "Boots"]];
+// (like armour in Minecraft) and sit in their own slots in the bag: Head, Body, Boots.
+export const WEAR = { cap: "head", coveralls: "body" };
+export const WORN_SLOTS = [["head", "Head"], ["body", "Body"], ["feet", "Boots"]];
 
 export const city = {
   time: START_TIME, money: TEST_MONEY || 40, inv: {}, ticket: null, boarded: false,
@@ -370,7 +371,7 @@ function wornStrip() {
   return `<div class="bag-worn"><span class="bw-t">WORN</span>${WORN_SLOTS.map(([k, label]) => {
     const id = city.worn[k];
     return `<div class="bw-slot${id ? " on" : ""}" data-off="${k}" title="${id ? `${ITEMS[id].name}: click to take it off` : label}">` +
-      (id ? `<img src="/items/${id}.png" alt="">` : "") + `<span>${label}</span></div>`;
+      (id ? `<img src="items/${id}.png" alt="">` : "") + `<span>${label}</span></div>`;
   }).join("")}</div>`;
 }
 const wearLabel = (id) => (WEAR[id] ? "Wear" : "Hold");
@@ -379,7 +380,7 @@ export function openInventory(done) {
   const COLS = 5;
   const ids = () => Object.keys(city.inv).filter((id) => !city.isWorn(id));
   const nameOf = (id) => (id === "ticket" ? `Ticket: ${city.ticket}` : ITEMS[id].name);
-  const icon = (id) => `<img src="/items/${id}.png" alt="">`;
+  const icon = (id) => `<img src="items/${id}.png" alt="">`;
   openPanel((el) => {
     const list = ids();
     sel = Math.min(sel, Math.max(0, list.length - 1));
@@ -436,7 +437,7 @@ export function mountBagDock(onHold) {
   document.body.appendChild(el);
   const ids = () => Object.keys(city.inv).filter((id) => !city.isWorn(id));
   const nameOf = (id) => (id === "ticket" ? `Ticket: ${city.ticket}` : ITEMS[id].name);
-  const icon = (id) => `<img src="/items/${id}.png" alt="">`;
+  const icon = (id) => `<img src="items/${id}.png" alt="">`;
   let sel = 0, msg = "", focused = false, last = "";
   const hold = (id) => {
     if (WEAR[id]) { city.wear(id); msg = `${nameOf(id)}: on.`; onHold?.(); return; }   // a cap: on his head, not in his hand

@@ -14,6 +14,7 @@ import { setupDrawer, drawerOpen, showTab, showPhone } from "./drawer.js";
 import chapter1 from "./puzzles/chapter1.json";
 import { RELAY, MANIFEST_SHIFT } from "./drill.js";
 import { CH1_DIR, CH1_SETUP } from "./case1.js";
+import { offlineReady, fillOffline, firstTime } from "./offline.js";
 import { ambience, music, setMuted, isMuted, footstep, scatter, VOL } from "./audio.js";
 
 // Room ambience: the looping background for each room (public/audio/<name>.ogg). Rooms not listed: silence.
@@ -1428,7 +1429,9 @@ if (!BUILD && !new URLSearchParams(location.search).has("jump")) {
       await sleep(100);
       if (performance.now() - t0 > 30000) break;
     }
-    // 2. Mabel: her saved machine arriving, then her answering on her hidden line
+    // 2. Mabel: her saved machine arriving, then her answering on her hidden line. (The first time on a phone, wait
+    // for the offline keeper so her machine is kept as it arrives.)
+    if (firstTime()) { step.textContent = "Getting ready to play offline"; await offlineReady(); }
     emulator.boot();
     while (!late()) {
       show(0.12 + 0.5 * restoreProg, restoreProg > 0 && restoreProg < 1 ? `Restoring Mabel · ${Math.round(restoreProg * 100)}%` : "Waking Mabel");
@@ -1458,6 +1461,7 @@ if (!BUILD && !new URLSearchParams(location.search).has("jump")) {
       requestAnimationFrame(tick);
     });
     show(1, "Ready");
+    fillOffline();
     setTimeout(() => { scr.classList.add("gone"); document.body.classList.remove("booting"); }, 300);
     setTimeout(() => scr.remove(), 1300);
   })();

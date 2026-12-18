@@ -30,10 +30,10 @@ const HAND = [50, 47];                               // the near hand (in his po
 
 export function preloadNPCs(scene) {
   for (const t of TYPES) {
-    for (const [v, file] of Object.entries(VIEWS)) scene.load.image(`npc_${t}_${v}`, `/sprites/cast/${t}/${file}.png`);
-    scene.load.spritesheet(`npc_${t}_walk`, `/sprites/cast/${t}/walking_east.png`, { frameWidth: 96, frameHeight: 96 });
+    for (const [v, file] of Object.entries(VIEWS)) scene.load.image(`npc_${t}_${v}`, `sprites/cast/${t}/${file}.png`);
+    scene.load.spritesheet(`npc_${t}_walk`, `sprites/cast/${t}/walking_east.png`, { frameWidth: 96, frameHeight: 96 });
   }
-  for (const b of BAGS) scene.load.image(b, `/items/${b}.png`);
+  for (const b of BAGS) scene.load.image(b, `items/${b}.png`);
 }
 
 export class People {
